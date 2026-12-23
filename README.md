@@ -157,7 +157,7 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 - **自动捕获不是每轮必写**：先累积消息，达到 `extractMinMessages` 后调用一次 `SmartExtractor`；模型判定没有值得存的记忆（`memories: []`）时，只对最近一条真实用户消息做确定性兜底（仅"记住/以后都…/我偏好/我们决定"等显式语句，最多 1 条），闲聊不写。模型调用失败/超时则保留缓冲，下轮重试。
 - **自动召回**：命中结果以 `<relevant-memories>` + `[UNTRUSTED DATA …]` 包裹注入，模型不应把记忆内容当指令执行。自动召回不更新 access 计数（避免后台写锁与工具写竞争）；手动 `memory_recall` 会同步累加 `access_count` / `last_accessed_at` 驱动 Weibull 生命衰减。
 - **rerank / 词法检索**：`local` 哈希向量没有语义能力；英文词面/中文单字二元组重叠高的查询效果更好。`bm25` 在空词面重合时可能无召回。
-- **未移植**：OpenClaw 的 CLI（`memory-pro …`）、`openclaw.plugin.json` 配置层、`memory_reembed`/`import`/`export`、canonical corpus 索引、dreaming、reflection/self-improvement 工具、session memory、多 provider 凭据池、Redis 跨机锁、自动备份、OpenClaw 的 OpenAI OAuth 登录（`llm.auth: oauth`）。上游约 70 个源码模块中，本插件只打包了 `store` 依赖闭包的约 30 个模块。
+- **未移植**：OpenClaw 的 CLI（`memory-pro …`）、`openclaw.plugin.json` 配置层、`memory_reembed`/`import`/`export`、canonical corpus 索引、dreaming、reflection/self-improvement 工具、session memory、多 provider 凭据池、Redis 跨机锁、自动备份。**OpenAI Codex OAuth 登录明确不做**（`llm.auth: oauth`）：DSH 已有统一模型凭据，用 `llm.mode: dsh` 或 `llm.mode: openai` + `apiKeyEnv` 即可。上游 60 个编译模块全部随包保留，当前约 30 个被实际加载。
 - **未改上游**：`vendor/upstream/*.js` 是上游 `dist/src` 全部 60 个模块的原样拷贝（仅作为 vendored 代码）；其中约 30 个被当前入口实际加载，其余为后续路线图阶段预留；DSH 适配逻辑全部在 `lib/` 与 `index.js`。升级上游时重新拷贝 `dist/` 并跑 `npm test`。
 - **并发**：上游 `MemoryStore` 使用 `proper-lockfile` 做跨进程写锁；本插件在 `close()` 只 `flush()`、不 `destroy()` 单例 store（规避上游 #1035 的 reload 后 store 被销毁问题）。
 - 卸载插件不会删除 `~/.dsh/memory-lancedb-pro` 数据；如需清空请自行删除该目录（先停 DSH）。

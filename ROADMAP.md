@@ -101,7 +101,7 @@
 ## 明确不做 / 暂缓
 
 - OpenClaw 专属宿主集成（native memory provider runtime、dreaming bridge、protected transcript recall）：与 DSH API 不兼容，除非有明确需求。
-- OpenAI OAuth 登录：DSH 已统一模型凭据，`llm.mode: dsh` 已覆盖主场景。
+- OpenAI Codex OAuth 登录（`llm.auth: "oauth"` / `memory-pro auth login`）：明确不做。DSH 已统一模型凭据，`llm.mode: dsh` 与 `llm.mode: openai` + `apiKeyEnv` 已覆盖；若要用 ChatGPT/Codex 额度，请在 DSH 侧配置 provider，而不是由本插件自带 OAuth。
 - Redis 跨机锁：单机多进程由 `proper-lockfile` 覆盖；多机共享目录需求出现后再评估。
 
 ## 全局质量要求
