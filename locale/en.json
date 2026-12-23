@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "LanceDB memory",
+    "description": "Long-term memory for DSH: auto-capture and auto-recall, hybrid vector + BM25 retrieval, scope isolation, lifecycle decay and memory tools backed by a local LanceDB store.",
+    "detail": "docs/DETAIL.md"
+  }
+}

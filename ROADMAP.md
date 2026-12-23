@@ -1,0 +1,112 @@
+# Roadmap — 补齐 memory-lancedb-pro 的上游能力
+
+> 起点：v0.1.0（2026-12-23）已完成核心记忆闭环：LanceDB 存储、向量 + BM25 混合检索、
+> LLM 6 类智能提取、自动捕获/自动召回、作用域隔离、6 个记忆工具。
+> 上游基准：CortexReach/memory-lancedb-pro `v1.1.0-beta.11`。
+> 目标：把上一轮对照中「只做了一半」和「没迁移」的项按价值分批补齐，每一批都能独立发布、独立验证。
+
+## 优先级总览
+
+| 阶段 | 版本 | 主题 | 规模 | 依赖 |
+|---|---|---|---|---|
+| P0 | 0.1.x | 召回与生命周期闭环 | S | 无 |
+| P1 | 0.2.x | 运维面（导入导出 / 批量操作 / 升级） | M | P0 |
+| P2 | 0.3.x | 写入治理（噪声、准入、回声） | M | P0 |
+| P3 | 0.4.x | 高级记忆形态（canonical corpus / session / reflection / dreaming） | L | P1、P2 |
+
+---
+
+## P0 — 召回与生命周期闭环（0.1.x）
+
+把上游已经写好但 v0.1 没接的三块接上。
+
+### P0-1 接入 TierManager
+- [ ] `lib/service.js` 构造 `createTierManager({...DEFAULT_TIER_CONFIG, ...settings.tier})`
+- [ ] 在 `recall()` 后（手动召回）或按批次异步评估命中记记忆的 tier 迁移，写回 `metadata.tier` / `tier_updated_at`
+- [ ] 自动召回是否参与迁移做成开关（默认关闭，避免提示路径写放大）
+- **验收**：单测覆盖 peripheral→working→core 晋升与降级；`memory_recall` 返回的 `tier` 随访问次数变化。
+
+### P0-2 跨轮重复 / 低质召回抑制
+- [ ] 迁移上游 `recallHistory` / pendingRecall / tier1 抑制策略的最小集：同一记忆连续被自动召回时降权或跳过
+- [ ] 记录每条召回的使用反馈（下一轮是否被再次引用），第一期只做「连续重复跳过」
+- **验收**：单测模拟连续 3 轮同一 query，第 2/3 轮注入的相同记忆被抑制；不误伤新 query。
+
+### P0-3 召回管线可观测
+- [ ] `memory_recall` 输出检索诊断摘要（vector/bm25 命中数、rerank 是否发生、耗时）
+- [ ] 自动召回在 debug 日志打印注入条数与 id
+- **验收**：`memory_stats` 增加上一轮检索诊断字段；日志可定位超时阶段。
+
+## P1 — 运维面（0.2.x）
+
+上游 `memory-pro` CLI 在 DSH 里没有对应物；用 DSH `commands` 服务注册 `/memory-pro`（或评测后改为工具），
+数据层复用上游 `MemoryStore` 现有方法，不新增存储格式。
+
+### P1-1 导入 / 导出
+- [ ] JSON / JSONL 导出（默认全 scope、无 1000 行截断；显式 `--limit` 才截断）
+- [ ] 导入时校验 schema，保留 id/timestamp，支持 `--dry-run`
+- **验收**：导出→删除库→导入后条目数、id、text、timeline 一致；跨 scope 导出不丢非 global 数据。
+
+### P1-2 批量删除 / 清理
+- [ ] `delete <id|prefix>`、`delete-bulk --scope --before --dry-run`
+- [ ] 高风险操作走 DSH 的确认/审批交互，默认 dry-run
+- **验收**：无过滤条件的批量删除被拒绝；dry-run 不写库。
+
+### P1-3 升级与重嵌入
+- [ ] `upgrade`（legacy metadata → smart metadata，支持 `--no-llm`）
+- [ ] `reembed`：**只允许新 dbPath**，拒绝原地强制；保留 id/timestamp
+- **验收**：fixture 旧库升级后语义字段完整；reembed 后向量维度正确且行数不变。
+
+### P1-4 统计与列表的 CLI 化
+- [ ] `list / search / stats` 对齐现有 `memory_list / memory_recall / memory_stats`
+- **验收**：CLI 与工具输出同源。
+
+## P2 — 写入治理（0.3.x）
+
+### P2-1 噪声原型库
+- [ ] 构造 `NoisePrototypeBank` 并传入 `SmartExtractor({ noiseBank })`
+- [ ] 提供 `filterNoiseByEmbedding` 开关（默认跟随 smartExtraction）
+- **验收**：相似噪声句被嵌入预过滤拦截；阈值/开关有测试。
+
+### P2-2 准入控制（admission control）
+- [ ] 透传 `admissionControl` 配置并构造 `createAdmissionController`
+- [ ] 拒绝审计写本地 JSONL（`admissionRejectionAuditWriter` 等价物）
+- **验收**：重复/低质候选被拒；审计文件落盘；关闭时行为与 v0.1 一致。
+
+### P2-3 回声 / 边界 / 策略
+- [ ] `ManualEchoLedger` 接入手动 store 与抽取，抑制「刚手动写入的文本又被自动抽取重复入库」
+- [ ] `workspaceBoundary`、`extractionPolicy`、`extractionThrottle` 配置透传
+- **验收**：手动写入后同一文本的自动捕获被去重；策略 `none` scope 零 LLM 调用。
+
+## P3 — 高级记忆形态（0.4.x）
+
+> 这一层最依赖 DSH 的 session 结构，需要先做 API 调研（`ctx.sessions`、`ctx.storage`、projection）再动工。
+
+### P3-1 Canonical corpus
+- [ ] 索引工作区 `MEMORY.md` / `memory/**.md`，保留路径、行号、内容 hash
+- [ ] 增量同步（`syncOnSearch`），写入需显式开启
+- **验收**：修改文件后索引更新；引用返回 path + 行范围。
+
+### P3-2 Session memory
+- [ ] 轮次压缩后写 session summary 记忆（`metadata.type = session-summary`），默认关闭
+- **验收**：开启后新会话可召回摘要；不挤占普通记忆 tier。
+
+### P3-3 Reflection / self-improvement
+- [ ] 会话结束提炼反思并回灌；对齐上游 `self_improvement_*` 工具
+- **验收**：反思记忆可被召回且可追溯来源。
+
+### P3-4 Dreaming
+- [ ] 定期离线整合（合并近重复、生成高层摘要），定时任务需用户显式开启
+- **验收**：dry-run 可见合并计划；应用后可回滚。
+
+## 明确不做 / 暂缓
+
+- OpenClaw 专属宿主集成（native memory provider runtime、dreaming bridge、protected transcript recall）：与 DSH API 不兼容，除非有明确需求。
+- OpenAI OAuth 登录：DSH 已统一模型凭据，`llm.mode: dsh` 已覆盖主场景。
+- Redis 跨机锁：单机多进程由 `proper-lockfile` 覆盖；多机共享目录需求出现后再评估。
+
+## 全局质量要求
+
+- 每个阶段新增对应 `test/*.test.mjs`；`npm test` 必须全绿。
+- 改动上游内核时优先通过配置/参数透传，不 fork 上游逻辑；确需修改时在 `vendor/upstream/` 补丁处注明。
+- 涉及 DSH 扩展点（`ctx.commands`、`ctx.sessions`、`ctx.storage`）先用 `cordis_inspect` 核对实际可用 API，再写代码。
+- 新能力在 live profile 安装后，用真实工具调用验证一次再勾选完成。

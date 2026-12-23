@@ -1,0 +1,196 @@
+/**
+ * dsh-memory-lancedb-pro — DSH host adapter for memory-lancedb-pro.
+ *
+ * The upstream npm package is an OpenClaw plugin (openclaw.extensions). This
+ * bundle reuses its LanceDB store, hybrid retriever, smart extractor and
+ * lifecycle decay engine, and replaces the OpenClaw host layer with DSH's
+ * plugin extension points:
+ *
+ *   auto-recall   agent/pre-step       (waterfall, injects <relevant-memories>)
+ *   auto-capture  agent/turn-stopping  (turn transcript -> smart extraction)
+ *   cleanup       agent/disposed
+ *   tools         ctx.tools.register   memory_recall/store/update/forget/
+ *                                      stats/list
+ *
+ * It intentionally does not import any DSH package; every extension point is
+ * reached through the `ctx` passed to apply().
+ */
+
+import { randomUUID } from 'node:crypto'
+
+import { resolveSettings } from './lib/config.js'
+import { MemoryService } from './lib/service.js'
+import { buildTools } from './lib/tools.js'
+import {
+  MEMORY_SOURCE_KIND,
+  formatRecallBlock,
+  recallQueryFrom,
+} from './lib/conversation.js'
+import { shouldSkipRetrieval } from './vendor/upstream/adaptive-retrieval.js'
+
+export const name = 'memory-lancedb-pro'
+export const inject = ['tools']
+
+export function apply(ctx, config) {
+  const settings = resolveSettings(config)
+  const log = createLogger(ctx)
+  const service = new MemoryService({ ctx, settings, log })
+
+  /** @type {Array<() => void>} */
+  const disposers = []
+  /** @type {Map<string, unknown>} */
+  const injectedTurns = new Map()
+
+  const own = (register) => {
+    try {
+      const dispose = register()
+      if (typeof dispose === 'function') disposers.push(dispose)
+    } catch (error) {
+      log.warn(`[memory-lancedb-pro] registration failed: ${errorMessage(error)}`)
+    }
+  }
+
+  // ---- cleanup when an agent leaves the registry -------------------------
+  own(() =>
+    ctx.on('agent/disposed', (payload) => {
+      const agentId = payload?.agent?.id
+      if (agentId === undefined) return
+      const id = String(agentId)
+      service.releaseAgent(id)
+      injectedTurns.delete(id)
+    }),
+  )
+
+  // ---- auto-recall -------------------------------------------------------
+  if (settings.autoRecall) {
+    own(() =>
+      ctx.on('agent/pre-step', async (payload, next) => {
+        const decision = await next()
+        if (!decision || decision.kind !== 'enter') return decision
+
+        const agent = payload?.agent
+        const sessionId = agent?.id === undefined ? '' : String(agent.id)
+        const turn = payload?.turn
+        try {
+          if (sessionId && turn !== undefined && injectedTurns.get(sessionId) === turn) return decision
+
+          const query = recallQueryFrom(decision.messages)
+          if (query === '') return decision
+          if (
+            shouldSkipRetrieval(
+              query,
+              settings.autoRecallMinLength > 0 ? settings.autoRecallMinLength : undefined,
+            )
+          ) {
+            return decision
+          }
+
+          const items = await service.recall(query, {
+            limit: settings.autoRecallMaxItems,
+            agentId: sessionId || undefined,
+            source: 'auto-recall',
+            touch: false,
+            signal: payload?.signal,
+            timeoutMs: settings.autoRecallTimeoutMs,
+          })
+          if (items.length === 0) return decision
+
+          const block = formatRecallBlock(items, {
+            limit: settings.autoRecallMaxItems,
+            maxChars: settings.autoRecallMaxChars,
+            perItemMaxChars: settings.autoRecallPerItemMaxChars,
+          })
+          if (block === '') return decision
+
+          if (sessionId && turn !== undefined) injectedTurns.set(sessionId, turn)
+          log.debug?.(
+            `[memory-lancedb-pro] auto-recall injected ${items.length} memories (${items.map((item) => item.id.slice(0, 8)).join(',')})`,
+          )
+
+          return {
+            ...decision,
+            messages: [
+              {
+                id: randomUUID(),
+                role: 'user',
+                content: [{ type: 'text', text: block }],
+                source: { kind: MEMORY_SOURCE_KIND, form: 'recall' },
+              },
+              ...decision.messages,
+            ],
+          }
+        } catch (error) {
+          log.debug?.(`[memory-lancedb-pro] auto-recall skipped: ${errorMessage(error)}`)
+          return decision
+        }
+      }),
+    )
+  }
+
+  // ---- auto-capture ------------------------------------------------------
+  if (settings.autoCapture) {
+    own(() =>
+      ctx.on('agent/turn-stopping', (payload) => {
+        try {
+          const agent = payload?.agent
+          const session = agent?.session
+          if (!session || typeof session.deriveMessages !== 'function') return
+          const messages = session.deriveMessages()
+          void service.captureTurn(agent?.id, messages).catch((error) => {
+            log.debug?.(`[memory-lancedb-pro] auto-capture failed: ${errorMessage(error)}`)
+          })
+        } catch (error) {
+          log.warn(`[memory-lancedb-pro] auto-capture hook failed: ${errorMessage(error)}`)
+        }
+      }),
+    )
+  }
+
+  // ---- model-facing tools -------------------------------------------------
+  const tools = buildTools({ service, settings })
+  for (const definition of tools) {
+    own(() => ctx.tools.register(definition))
+  }
+
+  // Warm the store in the background; failures are reported but do not break
+  // plugin activation (tools will return ok:false and hooks silently skip).
+  void service.init().catch((error) => {
+    log.warn(`[memory-lancedb-pro] initialization failed: ${errorMessage(error)}`)
+  })
+
+  log.info(
+    `[memory-lancedb-pro] registered ${tools.length} memory tools; autoCapture=${settings.autoCapture} autoRecall=${settings.autoRecall} smartExtraction=${settings.smartExtraction} embeddingMode=${settings.embedding.mode} scope=${settings.scope} dbPath=${settings.dbPath}`,
+  )
+
+  return () => {
+    injectedTurns.clear()
+    for (const dispose of disposers.splice(0).reverse()) {
+      try {
+        dispose()
+      } catch (error) {
+        log.warn(`[memory-lancedb-pro] unload failed: ${errorMessage(error)}`)
+      }
+    }
+    void service.close()
+  }
+}
+
+function createLogger(ctx) {
+  const logger = ctx?.logger
+  const call = (level, args) => {
+    try {
+      if (typeof logger?.[level] === 'function') logger[level](...args)
+    } catch {
+      /* logging failure must not affect memory flows */
+    }
+  }
+  return {
+    info: (...args) => call('info', args),
+    warn: (...args) => call('warn', args),
+    debug: (...args) => call('debug', args),
+  }
+}
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error)
+}

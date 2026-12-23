@@ -1,0 +1,26 @@
+# dsh-memory-lancedb-pro — LanceDB long-term memory for DSH
+#
+# Config reference: README.md. Secrets are never stored here: point
+# embedding.apiKeyEnv at a DSH credential ref (e.g. JINA_API_KEY) or use
+# ${ENV_VAR} interpolation.
+- insert:
+    - id: dsh-memory-lancedb-pro
+      name: '@local/memory-lancedb-pro'
+      config:
+        dbPath: '~/.dsh/memory-lancedb-pro'
+        scope: 'global'
+        autoCapture: true
+        autoRecall: true
+        smartExtraction: true
+        extractMinMessages: 2
+        # 'auto' uses an OpenAI-compatible embedder when apiKey/baseURL is
+        # configured; otherwise it falls back to the built-in lexical
+        # hash embedder so the plugin works without any API key.
+        embedding:
+          mode: 'auto'
+        retrieval:
+          mode: 'hybrid'
+        llm:
+          # 'dsh' uses DSH's default model via ctx.llm.stream; 'openai'
+          # uses the llm.apiKey / llm.baseURL / llm.model block.
+          mode: 'dsh'

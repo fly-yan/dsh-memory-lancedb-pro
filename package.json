@@ -1,0 +1,53 @@
+{
+  "name": "@local/memory-lancedb-pro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LanceDB-backed long-term memory for DeepSeek Harness: auto-capture, auto-recall, hybrid retrieval, lifecycle decay and memory tools. Ported from OpenClaw memory-lancedb-pro.",
+  "type": "module",
+  "icon": "./icon.svg",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "vendor/upstream/",
+    "locale/",
+    "docs/",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "ROADMAP.md",
+    "THIRD-PARTY.md",
+    "LICENSE",
+    "test/"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test --test-isolation=none test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/service.test.mjs test/plugin-hooks.test.mjs",
+    "test:unit": "node --test --test-isolation=none test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs",
+    "test:integration": "node --test --test-isolation=none test/service.test.mjs"
+  },
+  "dependencies": {
+    "@lancedb/lancedb": "^0.39.0",
+    "openai": "^6.21.0",
+    "proper-lockfile": "^4.1.2"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "memory",
+    "lancedb",
+    "long-term-memory",
+    "hybrid-retrieval",
+    "bm25",
+    "ai-memory"
+  ],
+  "license": "MIT"
+}

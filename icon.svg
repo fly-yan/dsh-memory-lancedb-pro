@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="LanceDB memory">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="disk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#bae6fd"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/>
+  <g fill="none" stroke="url(#disk)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="20" rx="17" ry="7"/>
+    <path d="M15 20v11c0 3.9 7.6 7 17 7s17-3.1 17-7V20"/>
+    <path d="M15 31v11c0 3.9 7.6 7 17 7 1.9 0 3.8-.1 5.6-.4"/>
+  </g>
+  <g fill="none" stroke="#fde68a" stroke-width="3" stroke-linecap="round">
+    <path d="M43 42v9M38.5 46.5h9"/>
+  </g>
+  <circle cx="48" cy="37" r="2.2" fill="#fde68a"/>
+</svg>
