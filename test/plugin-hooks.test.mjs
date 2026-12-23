@@ -11,10 +11,16 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 function makeCtx() {
   const handlers = new Map()
   const toolMap = new Map()
+  const logs = []
   const ctx = {
     handlers,
     toolMap,
-    logger: { info() {}, warn() {}, debug() {} },
+    logs,
+    logger: {
+      info: (...args) => logs.push(['info', args.join(' ')]),
+      warn: (...args) => logs.push(['warn', args.join(' ')]),
+      debug: (...args) => logs.push(['debug', args.join(' ')]),
+    },
     get(name) {
       if (name === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'ark', model: 'deepseek-v4.1-flash' }) }
       return undefined
@@ -144,6 +150,74 @@ test('apply registers DSH hooks + tools, auto-recall injects, auto-capture store
     assert.equal(ctx.toolMap.size, 0)
     assert.equal(ctx.handlers.get('agent/pre-step')?.length, 0)
     assert.equal(ctx.handlers.get('agent/turn-stopping')?.length, 0)
+  } finally {
+    try {
+      dispose()
+    } catch {
+      /* already disposed */
+    }
+    await sleep(50)
+    rmSync(db, { recursive: true, force: true })
+  }
+})
+
+test('P0-2: consecutive same-query auto-recall suppresses already-injected memories; a new query still injects', async () => {
+  const db = mkdtempSync(path.join(os.tmpdir(), 'dsh-mlp-hooks-policy-'))
+  const ctx = makeCtx()
+  const dispose = apply(ctx, {
+    dbPath: db,
+    embedding: { mode: 'local' },
+    smartExtraction: false,
+    autoCapture: false,
+    autoRecall: true,
+    autoRecallMaxItems: 1,
+    enableManagementTools: true,
+  })
+  try {
+    const storeTool = ctx.toolMap.get('memory_store')
+    const stored = await storeTool.execute(
+      { text: 'User prefers tab indentation in code', category: 'preferences', importance: 0.8 },
+      { agent: { id: 'agent-1' } },
+    )
+    assert.equal(stored.ok, true)
+
+    const preStep = ctx.handlers.get('agent/pre-step')[0]
+    const payload = (turn) => ({
+      agent: { id: 'agent-1' },
+      turn,
+      step: 1,
+      signal: new AbortController().signal,
+      modelSelection: { provider: 'ark', model: 'deepseek-v4.1-flash' },
+    })
+    const decision = (text, id) => ({
+      kind: 'enter',
+      messages: [userMessage(text, id)],
+    })
+    const query = 'what did I say about tab indentation preference?'
+
+    // Turn 1: injects the one matching memory.
+    const first = await preStep(payload(1), async () => decision(query, 'u1'))
+    assert.equal(first.messages.length, 2)
+    assert.match(first.messages[0].content[0].text, /tab indentation/)
+    assert.ok(ctx.logs.some(([, text]) => /auto-recall injected 1\/1 memories/.test(text)))
+
+    // Turn 2: same query, the only memory was already injected -> nothing new.
+    const second = await preStep(payload(2), async () => decision(query, 'u2'))
+    assert.equal(second.messages.length, 1)
+    assert.ok(ctx.logs.some(([, text]) => /repeated memories suppressed/.test(text)))
+
+    // Turn 3: still the same streak -> still nothing.
+    const third = await preStep(payload(3), async () => decision(query, 'u3'))
+    assert.equal(third.messages.length, 1)
+
+    // Turn 4: a new query is not suppressed even though it resolves to the same memory.
+    const fresh = await preStep(payload(4), async () => decision('do you remember my indentation preference?', 'u4'))
+    assert.equal(fresh.messages.length, 2)
+    assert.match(fresh.messages[0].content[0].text, /tab indentation/)
+
+    // Another session has its own streak state.
+    const otherSession = await preStep({ ...payload(1), agent: { id: 'agent-2' } }, async () => decision(query, 'u5'))
+    assert.equal(otherSession.messages.length, 2)
   } finally {
     try {
       dispose()

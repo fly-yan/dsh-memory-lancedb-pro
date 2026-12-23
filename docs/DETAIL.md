@@ -10,7 +10,8 @@
 - 自动捕获：轮结束时缓冲对话，经 LLM 提取 / 去重 / 合并写入记忆；模型不可用时保留缓冲重试
 - 6 个工具：`memory_recall`、`memory_store`、`memory_update`、`memory_forget`、`memory_stats`、`memory_list`
 - 作用域隔离：`global` 或按 agent 隔离，可配置额外作用域白名单
-- 生命周期：Weibull 衰减、访问强化、tier 元数据（由上游 retriever/extractor 驱动）
+- 生命周期：Weibull 衰减、访问强化、tier 晋升/降级（手动召回后由 TierManager 维护，可配置阈值）
+- 召回质量：连续同 query 的自动召回不重复注入同一记忆；`memory_recall` 返回检索诊断（命中的 vector/bm25 条数、rerank、耗时）
 
 ## 快速开始
 

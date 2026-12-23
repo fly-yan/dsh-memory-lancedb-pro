@@ -16,25 +16,31 @@
 
 ---
 
-## P0 — 召回与生命周期闭环（0.1.x）
+## P0 — 召回与生命周期闭环（0.1.x）✅ 已完成（v0.1.1，2026-12-23）
 
 把上游已经写好但 v0.1 没接的三块接上。
 
 ### P0-1 接入 TierManager
-- [ ] `lib/service.js` 构造 `createTierManager({...DEFAULT_TIER_CONFIG, ...settings.tier})`
-- [ ] 在 `recall()` 后（手动召回）或按批次异步评估命中记记忆的 tier 迁移，写回 `metadata.tier` / `tier_updated_at`
-- [ ] 自动召回是否参与迁移做成开关（默认关闭，避免提示路径写放大）
+- [x] `lib/service.js` 构造 `createTierManager({...DEFAULT_TIER_CONFIG, ...settings.tier})`
+- [x] 在 `recall()` 后（手动召回）评估命中条目 + 该 scope 最近 100 条的 tier 迁移，写回 `metadata.tier` / `tier_updated_at`（只写实际迁移的条目，返回结果同步新 tier）
+- [x] 自动召回是否参与迁移做成开关 `tierMaintenanceOnAutoRecall`（默认 false；开启时注入后异步 `recordAutoRecall()`）
 - **验收**：单测覆盖 peripheral→working→core 晋升与降级；`memory_recall` 返回的 `tier` 随访问次数变化。
+- **完成情况**：`test/service.test.mjs` 的 P0-1 用例覆盖晋升（peripheral→working→core）、降级（被命中的与仅随最近窗口预加载的条目）以及 `recordAutoRecall`；均通过真实 LanceDB + decayEngine + TierManager。
 
 ### P0-2 跨轮重复 / 低质召回抑制
-- [ ] 迁移上游 `recallHistory` / pendingRecall / tier1 抑制策略的最小集：同一记忆连续被自动召回时降权或跳过
-- [ ] 记录每条召回的使用反馈（下一轮是否被再次引用），第一期只做「连续重复跳过」
+- [x] 迁移上游 `recallHistory` / pendingRecall / tier1 抑制策略的最小集：同一记忆连续被自动召回时降权或跳过
+- [ ] 记录每条召回的使用反馈（下一轮是否被再次引用）——后续阶段再做
 - **验收**：单测模拟连续 3 轮同一 query，第 2/3 轮注入的相同记忆被抑制；不误伤新 query。
+- **实际交付（v0.1.1）**：`lib/recall-policy.js`。同一会话连续轮次（间隔 ≤1 turn）出现同一归一化 query 时，已在该连续串中注入过的 id 不再注入（有其它候选则顺位补位，没有则整轮跳过）；新 query、间隔 >1 turn、不同 session 均不抑制。**不是**上游完整 tier1 的降权/反馈闭环——低质反馈部分未做。
+- **验收证据**：`test/recall-policy.test.mjs`（7 条）与 `test/plugin-hooks.test.mjs` 的 P0-2 用例。
 
 ### P0-3 召回管线可观测
-- [ ] `memory_recall` 输出检索诊断摘要（vector/bm25 命中数、rerank 是否发生、耗时）
-- [ ] 自动召回在 debug 日志打印注入条数与 id
+- [x] `memory_recall` 输出检索诊断摘要（vector/bm25 命中数、rerank 模式/输入/输出、fallback、failureStage、耗时）
+- [x] 自动召回在 debug 日志打印注入条数/候选数、id 列表、turn、被抑制数、耗时；失败日志带 failureStage
 - **验收**：`memory_stats` 增加上一轮检索诊断字段；日志可定位超时阶段。
+- **完成情况**：`memory_recall` 结果带 `diagnostics`；`memory_stats` 带 `lastRecall`；失败时 `service.lastRecallDiagnostics` 记录 `errorMessage` / `failureStage` 后仍抛出。证据：`test/service.test.mjs` 的 P0-3 用例。
+
+**P0 回归结果（2026-12-23）**：`npm test` 42/42 通过（原 28 条 + P0 新增 14 条）。
 
 ## P1 — 运维面（0.2.x）
 

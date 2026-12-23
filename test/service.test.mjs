@@ -7,6 +7,7 @@ import path from 'node:path'
 import { resolveSettings } from '../lib/config.js'
 import { MemoryService } from '../lib/service.js'
 import { buildTools } from '../lib/tools.js'
+import { parseSmartMetadata } from '../vendor/upstream/smart-metadata.js'
 
 const silentLog = { info() {}, warn() {}, debug() {} }
 
@@ -295,6 +296,240 @@ test('model-facing tools: six definitions and working store/recall/update/forget
 
     const classify = byName.memory_store.execute.bind(null)
     void classify
+  } finally {
+    await service.close()
+    rmSync(db, { recursive: true, force: true })
+  }
+})
+
+test('P0-1: manual recall promotes a peripheral memory to working then core through real decay + tier manager', async () => {
+  const db = tempDb()
+  const service = new MemoryService({
+    ctx: {},
+    settings: makeSettings(db, {
+      tier: {
+        workingAccessThreshold: 1,
+        workingCompositeThreshold: 0.01,
+        coreAccessThreshold: 2,
+        coreCompositeThreshold: 0.01,
+        coreImportanceThreshold: 0.5,
+        peripheralCompositeThreshold: 0,
+        peripheralAgeDays: 99999,
+      },
+    }),
+    log: silentLog,
+  })
+  try {
+    await service.init()
+    const stored = await service.storeMemory({
+      text: 'User prefers tab indentation for every code file',
+      category: 'preferences',
+      importance: 0.9,
+    })
+    // Start from a peripheral tier with no access history.
+    await service.store.patchMetadata(
+      stored.id,
+      { tier: 'peripheral', access_count: 0, confidence: 0.95 },
+      ['global'],
+    )
+
+    const first = await service.recall('tab indentation', { limit: 3, touch: true })
+    assert.equal(first[0].id, stored.id)
+    assert.equal(first[0].tier, 'working')
+    let entry = await service.store.getById(stored.id, ['global'])
+    let meta = parseSmartMetadata(entry.metadata, entry)
+    assert.equal(meta.tier, 'working')
+    assert.equal(meta.access_count, 1)
+    assert.ok(meta.tier_updated_at > 0)
+
+    const second = await service.recall('tab indentation', { limit: 3, touch: true })
+    assert.equal(second[0].tier, 'core')
+    entry = await service.store.getById(stored.id, ['global'])
+    meta = parseSmartMetadata(entry.metadata, entry)
+    assert.equal(meta.tier, 'core')
+    assert.equal(meta.access_count, 2)
+  } finally {
+    await service.close()
+    rmSync(db, { recursive: true, force: true })
+  }
+})
+
+test('P0-1: tier maintenance demotes aging working memories, including ones not touched by the recall', async () => {
+  const db = tempDb()
+  const service = new MemoryService({
+    ctx: {},
+    settings: makeSettings(db, {
+      tier: {
+        workingAccessThreshold: 5,
+        workingCompositeThreshold: 0.01,
+        coreAccessThreshold: 100,
+        peripheralCompositeThreshold: 0.99,
+        peripheralAgeDays: 3650,
+      },
+    }),
+    log: silentLog,
+  })
+  try {
+    await service.init()
+    const hit = await service.storeMemory({
+      text: 'User prefers tab indentation for every code file',
+      category: 'preferences',
+      importance: 0.8,
+    })
+    const bystander = await service.storeMemory({
+      text: 'The deployment target is the staging cluster',
+      category: 'fact',
+      importance: 0.7,
+    })
+    for (const item of [hit, bystander]) {
+      await service.store.patchMetadata(item.id, { tier: 'working', access_count: 0 }, ['global'])
+    }
+
+    const hits = await service.recall('tab indentation', { limit: 3, touch: true })
+    assert.equal(hits[0].id, hit.id)
+    assert.equal(hits[0].tier, 'peripheral')
+
+    const hitMeta = parseSmartMetadata(
+      (await service.store.getById(hit.id, ['global'])).metadata,
+      await service.store.getById(hit.id, ['global']),
+    )
+    assert.equal(hitMeta.tier, 'peripheral')
+    const bystanderEntry = await service.store.getById(bystander.id, ['global'])
+    const bystanderMeta = parseSmartMetadata(bystanderEntry.metadata, bystanderEntry)
+    assert.equal(bystanderMeta.tier, 'peripheral')
+    assert.equal(bystanderMeta.access_count, 0)
+  } finally {
+    await service.close()
+    rmSync(db, { recursive: true, force: true })
+  }
+})
+
+test('P0-1: recordAutoRecall provides opt-in access + tier updates for the auto-recall path', async () => {
+  const db = tempDb()
+  const service = new MemoryService({
+    ctx: {},
+    settings: makeSettings(db, {
+      tier: {
+        workingAccessThreshold: 1,
+        workingCompositeThreshold: 0.01,
+        peripheralCompositeThreshold: 0,
+        peripheralAgeDays: 99999,
+      },
+    }),
+    log: silentLog,
+  })
+  try {
+    await service.init()
+    const stored = await service.storeMemory({ text: 'User prefers tab indentation', category: 'preferences', importance: 0.8 })
+    await service.store.patchMetadata(stored.id, { tier: 'peripheral', access_count: 0 }, ['global'])
+    const items = await service.recall('tab indentation', { limit: 3, touch: false })
+    assert.equal(items[0].tier, 'peripheral', 'touch:false leaves metadata untouched')
+    const entryBefore = await service.store.getById(stored.id, ['global'])
+    assert.equal(parseSmartMetadata(entryBefore.metadata, entryBefore).access_count, 0)
+
+    await service.recordAutoRecall(items, { agentId: undefined })
+    const entryAfter = await service.store.getById(stored.id, ['global'])
+    const meta = parseSmartMetadata(entryAfter.metadata, entryAfter)
+    assert.equal(meta.access_count, 1)
+    assert.equal(meta.tier, 'working')
+  } finally {
+    await service.close()
+    rmSync(db, { recursive: true, force: true })
+  }
+})
+
+test('P0-3: recall records compact diagnostics (hit counts, rerank input, elapsed) and exposes them via stats', async () => {
+  const db = tempDb()
+  const service = new MemoryService({ ctx: {}, settings: makeSettings(db), log: silentLog })
+  try {
+    await service.init()
+    assert.equal(service.lastRecallDiagnostics, null)
+    await service.storeMemory({ text: 'The deployment target is the staging cluster', category: 'fact', importance: 0.7 })
+    const hits = await service.recall('deployment target staging', { limit: 3, touch: false })
+    assert.ok(hits.length >= 1)
+
+    const diag = service.lastRecallDiagnostics
+    assert.ok(diag)
+    assert.equal(diag.source, 'manual')
+    assert.equal(diag.mode, 'hybrid')
+    assert.equal(typeof diag.elapsedMs, 'number')
+    assert.ok(diag.elapsedMs >= 0)
+    assert.ok(diag.vectorResultCount >= 1)
+    assert.ok(diag.bm25ResultCount >= 1)
+    assert.ok(diag.fusedResultCount >= 1)
+    assert.equal(diag.finalResultCount, hits.length)
+    assert.equal(diag.rerankMode, 'lightweight')
+    assert.equal(typeof diag.rerankInput, 'number')
+    assert.equal(diag.failureStage, undefined)
+    assert.equal(diag.errorMessage, undefined)
+
+    const stats = await service.stats()
+    assert.deepEqual(stats.lastRecall, diag)
+    assert.equal(stats.tierMaintenance, true)
+    assert.equal(stats.tierMaintenanceOnAutoRecall, false)
+  } finally {
+    await service.close()
+    rmSync(db, { recursive: true, force: true })
+  }
+})
+
+test('P0-3: a failing recall records the error and elapsed time, then rethrows', async () => {
+  const db = tempDb()
+  const service = new MemoryService({ ctx: {}, settings: makeSettings(db), log: silentLog })
+  try {
+    await service.init()
+    await service.storeMemory({ text: 'The deployment target is the staging cluster', category: 'fact' })
+    const originalRetrieve = service.retriever.retrieve
+    const originalDiagnostics = service.retriever.getLastDiagnostics
+    service.retriever.retrieve = async () => {
+      service.retriever.getLastDiagnostics = () => ({
+        failureStage: 'hybrid.rerank',
+        errorMessage: 'simulated rerank timeout',
+        mode: 'hybrid',
+        vectorResultCount: 2,
+        bm25ResultCount: 1,
+        fusedResultCount: 2,
+        finalResultCount: 0,
+        stageCounts: { rerankInput: 2, afterRerank: 0 },
+      })
+      throw new Error('simulated timeout')
+    }
+    await assert.rejects(
+      () => service.recall('deployment', { limit: 3, touch: false, source: 'auto-recall' }),
+      /simulated timeout/,
+    )
+    const diag = service.lastRecallDiagnostics
+    assert.equal(diag.source, 'auto-recall')
+    assert.equal(diag.failureStage, 'hybrid.rerank')
+    assert.equal(diag.errorMessage, 'simulated timeout')
+    assert.equal(diag.vectorResultCount, 2)
+    assert.equal(diag.rerankInput, 2)
+    assert.ok(diag.elapsedMs >= 0)
+    service.retriever.retrieve = originalRetrieve
+    service.retriever.getLastDiagnostics = originalDiagnostics
+  } finally {
+    await service.close()
+    rmSync(db, { recursive: true, force: true })
+  }
+})
+
+test('P0-3: memory_recall tool returns the diagnostics summary alongside items', async () => {
+  const db = tempDb()
+  const service = new MemoryService({ ctx: {}, settings: makeSettings(db), log: silentLog })
+  try {
+    await service.init()
+    await service.storeMemory({ text: 'The deployment target is the staging cluster', category: 'fact' })
+    const tools = buildTools({ service, settings: makeSettings(db) })
+    const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]))
+    const recalled = await byName.memory_recall.execute({ query: 'deployment target staging', limit: 3 }, { agent: { id: 'a1' } })
+    assert.equal(recalled.ok, true)
+    assert.ok(recalled.diagnostics)
+    assert.equal(recalled.diagnostics.source, 'manual')
+    assert.equal(recalled.diagnostics.finalResultCount, recalled.count)
+    assert.equal(typeof recalled.diagnostics.elapsedMs, 'number')
+    const stats = await byName.memory_stats.execute({}, { agent: { id: 'a1' } })
+    assert.equal(stats.ok, true)
+    assert.deepEqual(stats.lastRecall, recalled.diagnostics)
   } finally {
     await service.close()
     rmSync(db, { recursive: true, force: true })

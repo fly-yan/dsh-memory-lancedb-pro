@@ -26,6 +26,7 @@ import {
   formatRecallBlock,
   recallQueryFrom,
 } from './lib/conversation.js'
+import { AutoRecallPolicy } from './lib/recall-policy.js'
 import { shouldSkipRetrieval } from './vendor/upstream/adaptive-retrieval.js'
 
 export const name = 'memory-lancedb-pro'
@@ -40,6 +41,7 @@ export function apply(ctx, config) {
   const disposers = []
   /** @type {Map<string, unknown>} */
   const injectedTurns = new Map()
+  const recallPolicy = new AutoRecallPolicy()
 
   const own = (register) => {
     try {
@@ -57,6 +59,7 @@ export function apply(ctx, config) {
       if (agentId === undefined) return
       const id = String(agentId)
       service.releaseAgent(id)
+      recallPolicy.release(id)
       injectedTurns.delete(id)
     }),
   )
@@ -85,15 +88,36 @@ export function apply(ctx, config) {
             return decision
           }
 
-          const items = await service.recall(query, {
-            limit: settings.autoRecallMaxItems,
+          // Fetch a few extra candidates so the repeat-suppression policy can
+          // backfill a suppressed memory with the next-best fresh one.
+          const candidateLimit = Math.min(20, Math.max(settings.autoRecallMaxItems * 3, settings.autoRecallMaxItems))
+          const candidates = await service.recall(query, {
+            limit: candidateLimit,
             agentId: sessionId || undefined,
             source: 'auto-recall',
             touch: false,
             signal: payload?.signal,
             timeoutMs: settings.autoRecallTimeoutMs,
           })
-          if (items.length === 0) return decision
+          if (candidates.length === 0) return decision
+
+          const selection = recallPolicy.select(
+            sessionId || 'default',
+            query,
+            candidates,
+            settings.autoRecallMaxItems,
+            turn,
+          )
+          if (selection.items.length === 0) {
+            // Keep the streak alive: advance its turn without adding ids.
+            recallPolicy.record(sessionId || 'default', query, [], turn)
+            if (sessionId && turn !== undefined) injectedTurns.set(sessionId, turn)
+            log.debug?.(
+              `[memory-lancedb-pro] auto-recall skipped: ${selection.suppressedCount} repeated memories suppressed (turn=${turn})`,
+            )
+            return decision
+          }
+          const items = selection.items
 
           const block = formatRecallBlock(items, {
             limit: settings.autoRecallMaxItems,
@@ -102,9 +126,17 @@ export function apply(ctx, config) {
           })
           if (block === '') return decision
 
+          recallPolicy.record(sessionId || 'default', query, items, turn)
           if (sessionId && turn !== undefined) injectedTurns.set(sessionId, turn)
+
+          if (settings.tierMaintenanceOnAutoRecall) {
+            void service.recordAutoRecall(items, { agentId: sessionId || undefined }).catch((error) => {
+              log.debug?.(`[memory-lancedb-pro] auto-recall lifecycle update failed: ${errorMessage(error)}`)
+            })
+          }
+
           log.debug?.(
-            `[memory-lancedb-pro] auto-recall injected ${items.length} memories (${items.map((item) => item.id.slice(0, 8)).join(',')})`,
+            `[memory-lancedb-pro] auto-recall injected ${items.length}/${candidates.length} memories (${items.map((item) => item.id.slice(0, 8)).join(',')}) turn=${turn} suppressed=${selection.suppressedCount} elapsedMs=${service.lastRecallDiagnostics?.elapsedMs ?? '?'}`,
           )
 
           return {
@@ -120,7 +152,10 @@ export function apply(ctx, config) {
             ],
           }
         } catch (error) {
-          log.debug?.(`[memory-lancedb-pro] auto-recall skipped: ${errorMessage(error)}`)
+          const diag = service.lastRecallDiagnostics
+          log.debug?.(
+            `[memory-lancedb-pro] auto-recall skipped: ${errorMessage(error)}${diag?.failureStage ? ` stage=${diag.failureStage}` : ''} elapsedMs=${diag?.elapsedMs ?? '?'}`,
+          )
           return decision
         }
       }),
@@ -159,11 +194,12 @@ export function apply(ctx, config) {
   })
 
   log.info(
-    `[memory-lancedb-pro] registered ${tools.length} memory tools; autoCapture=${settings.autoCapture} autoRecall=${settings.autoRecall} smartExtraction=${settings.smartExtraction} embeddingMode=${settings.embedding.mode} scope=${settings.scope} dbPath=${settings.dbPath}`,
+    `[memory-lancedb-pro] registered ${tools.length} memory tools; autoCapture=${settings.autoCapture} autoRecall=${settings.autoRecall} smartExtraction=${settings.smartExtraction} embeddingMode=${settings.embedding.mode} scope=${settings.scope} dbPath=${settings.dbPath} tierMaintenance=${settings.tierMaintenance} tierOnAutoRecall=${settings.tierMaintenanceOnAutoRecall}`,
   )
 
   return () => {
     injectedTurns.clear()
+    recallPolicy.reset()
     for (const dispose of disposers.splice(0).reverse()) {
       try {
         dispose()

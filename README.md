@@ -20,6 +20,7 @@ DSH Host
    ├─ lib/tools.js        6 个模型工具
    ├─ lib/conversation.js 召回查询 / 捕获对提取 / <relevant-memories> 注入块
    ├─ lib/capture.js      确定性兜底捕获（仅显式 remember / 偏好 / 决策语句）
+   ├─ lib/recall-policy.js 连续同 query 重复召回抑制
    └─ vendor/upstream/    上游 dist/src 全部编译产物（60 个 ESM 模块）+ 对应 TypeScript 源（src-ts/，60 个 .ts）
 ```
 
@@ -90,6 +91,8 @@ DSH Host
 | `autoRecallMinLength` | `0` | 传给上游 `shouldSkipRetrieval` 的最小长度（0 = 使用上游默认规则） |
 | `enableManagementTools` | `true` | 是否注册 `memory_stats` / `memory_list` |
 | `defaultImportance` | `0.6` | 手动存储缺省重要度 |
+| `tierMaintenance` | `true` | 手动 `memory_recall` 后按 decay 评分评估 tier 晋升/降级并写回 |
+| `tierMaintenanceOnAutoRecall` | `false` | 自动召回注入后也异步累加访问计数并评估 tier（不占注入预算） |
 
 ### embedding
 
@@ -131,6 +134,8 @@ DSH Host
 
 `decay` / `tier`：透传上游 `DEFAULT_DECAY_CONFIG` / `DEFAULT_TIER_CONFIG` 的覆盖项。
 
+`tier` 可覆盖的上游阈值（默认值）：`workingAccessThreshold` 3、`workingCompositeThreshold` 0.4、`coreAccessThreshold` 10、`coreCompositeThreshold` 0.7、`coreImportanceThreshold` 0.8、`peripheralCompositeThreshold` 0.15、`peripheralAgeDays` 60。规则：`peripheral → working`（访问次数 + composite）、`working → core`（访问次数 + composite + importance）、`working → peripheral`（composite 低于阈值，或高龄且低访问）、`core → working`（极低 composite 且低访问）。
+
 ## 安装与验证
 
 ```powershell
@@ -145,7 +150,10 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 
 | 验证 | 结果 |
 |---|---|
-| 单测 + 集成测试（`npm test`，28 条） | 28/28 通过 |
+| 单测 + 集成测试（`npm test`，42 条） | 42/42 通过 |
+| P0-1 tier 晋升/降级（真实 LanceDB + 真实 decay/TierManager） | 通过（`test/service.test.mjs` 的 P0-* 用例） |
+| P0-2 连续同 query 重复召回抑制 / 新 query 不抑制 | 通过（`test/recall-policy.test.mjs`、`test/plugin-hooks.test.mjs`） |
+| P0-3 memory_recall 输出 diagnostics、memory_stats.lastRecall | 通过（`test/service.test.mjs`） |
 | 真实 LanceDB 存储 → 检索 → 更新 → 删除 | 通过（`test/service.test.mjs`） |
 | hook 注册 / 自动召回注入 / 自动捕获 / 卸载清理 | 通过（`test/plugin-hooks.test.mjs`） |
 | 运行中插件 `memory_stats` | `dbPath=C:\Users\Admin\.dsh\memory-lancedb-pro`、dim=512、FTS available、smartExtraction=true |
@@ -156,6 +164,9 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 
 - **自动捕获不是每轮必写**：先累积消息，达到 `extractMinMessages` 后调用一次 `SmartExtractor`；模型判定没有值得存的记忆（`memories: []`）时，只对最近一条真实用户消息做确定性兜底（仅"记住/以后都…/我偏好/我们决定"等显式语句，最多 1 条），闲聊不写。模型调用失败/超时则保留缓冲，下轮重试。
 - **自动召回**：命中结果以 `<relevant-memories>` + `[UNTRUSTED DATA …]` 包裹注入，模型不应把记忆内容当指令执行。自动召回不更新 access 计数（避免后台写锁与工具写竞争）；手动 `memory_recall` 会同步累加 `access_count` / `last_accessed_at` 驱动 Weibull 生命衰减。
+- **tier 维护（P0-1）**：手动 `memory_recall` 在累加 access 后，对命中条目 + 该 scope 最近 100 条做 decay 评分并执行 TierManager 评估，只对实际迁移的条目写回 `tier` / `tier_updated_at`，并把新 tier 反映到本次返回结果。自动召回默认只注入不写库；`tierMaintenanceOnAutoRecall: true` 时会在注入后异步 `recordAutoRecall()`。`tierMaintenance: false` 可整体关闭。
+- **重复召回抑制（P0-2）**：同一会话连续轮次（turn 间隔 ≤ 1）出现同一归一化 query 时，已在该连续串中注入过的记忆不再注入；若命中池还有新候选则顺位补位，没有则整轮跳过注入。新 query、间隔超过 1 turn 或不同 session 都会开始新的连续串，不误伤新问题。状态在 `agent/disposed` 时释放。自动召回会多取一些候选（`autoRecallMaxItems × 3`，上限 20）用于补位。
+- **检索诊断（P0-3）**：最近一次 `recall` 的摘要保存在 `service.lastRecallDiagnostics`：来源、`elapsedMs`、`vectorResultCount` / `bm25ResultCount` / `fusedResultCount` / `finalResultCount`、`rerankMode` / `rerankProvider` / `rerankInput` / `afterRerank`、`rerankFallback`、`failureStage`、`errorMessage`。`memory_recall` 工具结果带 `diagnostics` 字段，`memory_stats` 带 `lastRecall` 字段。自动召回 debug 日志含注入条数/候选数、id、turn、被抑制数、耗时；失败日志含 `failureStage`。
 - **rerank / 词法检索**：`local` 哈希向量没有语义能力；英文词面/中文单字二元组重叠高的查询效果更好。`bm25` 在空词面重合时可能无召回。
 - **未移植**：OpenClaw 的 CLI（`memory-pro …`）、`openclaw.plugin.json` 配置层、`memory_reembed`/`import`/`export`、canonical corpus 索引、dreaming、reflection/self-improvement 工具、session memory、多 provider 凭据池、Redis 跨机锁、自动备份。**OpenAI Codex OAuth 登录明确不做**（`llm.auth: oauth`）：DSH 已有统一模型凭据，用 `llm.mode: dsh` 或 `llm.mode: openai` + `apiKeyEnv` 即可。上游 60 个编译模块全部随包保留，当前约 30 个被实际加载。
 - **未改上游**：`vendor/upstream/*.js` 是上游 `dist/src` 全部 60 个模块的原样拷贝（仅作为 vendored 代码）；其中约 30 个被当前入口实际加载，其余为后续路线图阶段预留；DSH 适配逻辑全部在 `lib/` 与 `index.js`。升级上游时重新拷贝 `dist/` 并跑 `npm test`。
@@ -172,7 +183,7 @@ P2 写入治理（噪声原型库、准入控制、回声防护）→ P3 高级�
 
 ```powershell
 cd F:\dsh\plugins\dsh-memory-lancedb-pro
-npm test          # 28 条：config / conversation / dsh-llm / local-embedder / service / plugin-hooks
+npm test          # 42 条：config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks
 ```
 
 测试全部使用真实 LanceDB 临时目录（`os.tmpdir()`），LLM 走注入的 stub；`test/plugin-hooks.test.mjs` 用假 ctx 验证 hook 注册与卸载。`node --test` 在本机沙箱里无法 spawn 子进程，因此脚本使用 `--test-isolation=none`。
