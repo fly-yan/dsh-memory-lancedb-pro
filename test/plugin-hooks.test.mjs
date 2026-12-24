@@ -81,7 +81,10 @@ test('apply registers DSH hooks + tools, auto-recall injects, auto-capture store
   try {
     assert.deepEqual(
       [...ctx.toolMap.keys()].sort(),
-      ['memory_forget', 'memory_list', 'memory_recall', 'memory_stats', 'memory_store', 'memory_update'],
+      [
+        'memory_forget', 'memory_list', 'memory_recall', 'memory_stats', 'memory_store', 'memory_update',
+        'self_improvement_extract_skill', 'self_improvement_log', 'self_improvement_review',
+      ],
     )
     assert.equal(ctx.handlers.get('agent/pre-step')?.length, 1)
     assert.equal(ctx.handlers.get('agent/turn-stopping')?.length, 1)

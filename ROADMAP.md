@@ -95,26 +95,30 @@
 
 **P2 回归结果（2026-12-24）**：`npm test` 63/63 通过（P1 后 56 条 + P2 新增 7 条）。
 
-## P3 — 高级记忆形态（0.4.x）
+## P3 — 高级记忆形态（0.4.x）✅ 已完成（v0.4.0，2026-12-24）
 
-> 这一层最依赖 DSH 的 session 结构，需要先做 API 调研（`ctx.sessions`、`ctx.storage`、projection）再动工。
+> DSH API 调研结论（供后续维护）：会话日志事件通过 `ctx.on('session/event', (session, event))`，压缩摘要事件为 `event.type === 'compaction/summary'`，`event.data.summary` 是摘要文本、`compactionId` 是幂等键；`compaction/summary` 携带 `provider/model/shadowedRange/usage` 等。DSH 没有 `session/end` 事件，会话收尾用 `agent/disposed`（在 registry 移除、driver 静止后触发，`payload.agent.session.deriveMessages()` 仍可用）。工作区目录由 `ctx.get('workingDirectory').get(session)` 取，缺失时回退 `session.header.cwd`。
 
 ### P3-1 Canonical corpus
-- [ ] 索引工作区 `MEMORY.md` / `memory/**.md`，保留路径、行号、内容 hash
-- [ ] 增量同步（`syncOnSearch`），写入需显式开启
+- [x] 索引工作区 `MEMORY.md` / `memory/**.md`，保留路径、行号、内容 hash
+- [x] 增量同步（`syncOnSearch`），写入需显式开启
 - **验收**：修改文件后索引更新；引用返回 path + 行范围。
+- **完成情况**：`lib/corpus.js` 包装上游 `CanonicalCorpusIndexer`，用合成 workspace 列表喂给它；`includeSessionTranscripts` 强制 false（OpenClaw session 目录在 DSH 不存在）；`canonicalCorpus.enabled` 显式开启后才构造。`recall` 在检索前 `syncOnSearch`（受 `syncIntervalMs` 节流），返回项带 `corpus/path/startLine/endLine/workspace`。命令 `corpus status|sync [--force]|read <path> [--from n] [--lines n]`。测试：`test/p3.test.mjs` P3-1 两条（新建索引、修改后增量同步与行范围、非 md 忽略、未变 chunk 计数、read）。**限制**：语料统一写入 `global` scope（上游 `memoryScopeForAgent('main')` 的规则），`scopeMode: agent` 下不会自动隔离；workspaces 只接受显式绝对路径或 process.cwd() 回退。
 
 ### P3-2 Session memory
-- [ ] 轮次压缩后写 session summary 记忆（`metadata.type = session-summary`），默认关闭
+- [x] 轮次压缩后写 session summary 记忆（`metadata.type = session-summary`），默认关闭
 - **验收**：开启后新会话可召回摘要；不挤占普通记忆 tier。
+- **完成情况**：`sessionMemory.enabled` 默认 false；开启后注册 `session/event` 监听 `compaction/summary`，调 `service.captureSessionSummary({sessionId, agentId, summary, compactionId})` → 一条 `category: fact`、`memory_category: patterns`、`tier: peripheral`、`type: session-summary` 的记忆（含 compactionId/sessionId/agentId/date）；同一 compactionId 第二次返回 `duplicate`。tier 维护过滤 `type === session-summary`，不参与晋升/降级。测试：P3-2 三条（存储/幂等/可召回/默认关闭/hook 实际落库）。
 
 ### P3-3 Reflection / self-improvement
-- [ ] 会话结束提炼反思并回灌；对齐上游 `self_improvement_*` 工具
+- [x] 会话结束提炼反思并回灌；对齐上游 `self_improvement_*` 工具
 - **验收**：反思记忆可被召回且可追溯来源。
+- **完成情况**：`memoryReflection.enabled` 默认 false；开启后 `agent/disposed`（`onSessionEnd !== false`）或 `/memory-pro reflect [--scope s]` 用当前 LLM 生成含全部上游标题的反思 Markdown，经 `storeReflectionToLanceDB()` 落库（`category: reflection`、含 slices/eventId）。LLM 或落库失败只记日志。`lib/self-improvement.js` 移植上游 3 工具：`self_improvement_log`（写 `.learnings/LEARNINGS.md` 或 `ERRORS.md`，ID 如 LRN-YYYYMMDD-001）、`self_improvement_review`（总数/pending/high/promoted 与限额）、`self_improvement_extract_skill`（生成 `skills/<name>/SKILL.md` 脚手架并标记 `promoted_to_skill`）。修复了上游提取条目时 `m` 标志导致只匹配标题行的正则问题（改为单行 `$` 语义）。测试：P3-3 三条。**注意**：`memoryReflection` 曾与 `smartExtraction:false` 冲突——现在 LLM 客户端在「smartExtraction 开或 memoryReflection 开」时都会构建，但 SmartExtractor/噪声库/准入仅 smartExtraction 开时构建。
 
 ### P3-4 Dreaming
-- [ ] 定期离线整合（合并近重复、生成高层摘要），定时任务需用户显式开启
-- **验收**：dry-run 可见合并计划；应用后可回滚。
+- [x] 定期离线整合（合并近重复、生成高层摘要），定时任务需用户显式开启
+- [ ] dry-run 可见合并计划；应用后可回滚（**未实现**，见下）
+- **完成情况**：`dreaming.enabled` 默认 false 时构造并持有 `createDreamingEngine(...)`；`/memory-pro dream [--scope s] [--all]` 调 `runSweep()`，结果写 `memory_stats.advanced.dreaming.lastSweep`；`autoIntervalMinutes > 0` 时 `setInterval`（unref，卸载 clearInterval）。light phase 用真实向量相似度去重归档；deep/rem 需满足各自阈值。测试：P3-4 两条（真实去重归档、disabled 报错）。**未完成项**：dreaming 的 dry-run 预演/回滚上游引擎不提供，本轮未自行实现；执行 sweep 前请 `/memory-pro export` 备份。另外 light phase 的去重依赖真实语义向量，`embedding.mode: local` 哈希向量只有近乎相同文本的 cosine 才会 ≥ 阈值。
 
 ## 明确不做 / 暂缓
 

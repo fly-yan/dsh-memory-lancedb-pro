@@ -8,11 +8,14 @@
 - 混合检索：向量 + BM25，可配置交叉编码器重排
 - 自动召回：在步骤进入前把相关记忆以 `<relevant-memories>` 安全包裹注入上下文
 - 自动捕获：轮结束时缓冲对话，经 LLM 提取 / 去重 / 合并写入记忆；模型不可用时保留缓冲重试
-- 6 个工具：`memory_recall`、`memory_store`、`memory_update`、`memory_forget`、`memory_stats`、`memory_list`
+- 6 个记忆工具：`memory_recall`、`memory_store`、`memory_update`、`memory_forget`、`memory_stats`、`memory_list`；另有 3 个自我改进工具 `self_improvement_log / review / extract_skill`（写工作区 `.learnings/`，默认开启）
 - 作用域隔离：`global` 或按 agent 隔离，可配置额外作用域白名单
 - 生命周期：Weibull 衰减、访问强化、tier 晋升/降级（手动召回后由 TierManager 维护，可配置阈值）
 - 召回质量：连续同 query 的自动召回不重复注入同一记忆；`memory_recall` 返回检索诊断（命中的 vector/bm25 条数、rerank、耗时）
 - 运维命令 `/memory-pro`：`list / search / stats / export / import / delete / delete-bulk / upgrade / reembed`；导出默认覆盖全部 scope，批量删除默认 dry-run
+- 高级形态（默认关闭，需配置开启）：`canonicalCorpus` 索引工作区 `MEMORY.md` / `memory/**.md`（带 path+行号）；`sessionMemory` 把 DSH `compaction/summary` 写成 session-summary 记忆；`memoryReflection` 在会话结束/`/memory-pro reflect` 生成反思记忆；`dreaming` 通过 `/memory-pro dream` 或显式间隔做去重归档/晋升/模式反思
+
+命令还支持 `corpus status|sync|read`、`reflect`、`dream`。
 
 ## 快速开始
 

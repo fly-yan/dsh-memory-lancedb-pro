@@ -250,8 +250,12 @@ test('model-facing tools: six definitions and working store/recall/update/forget
     const settings = makeSettings(db)
     const tools = buildTools({ service, settings })
     assert.deepEqual(
-      tools.map((tool) => tool.name),
+      tools.slice(0, 6).map((tool) => tool.name),
       ['memory_recall', 'memory_store', 'memory_update', 'memory_forget', 'memory_stats', 'memory_list'],
+    )
+    assert.deepEqual(
+      tools.slice(6).map((tool) => tool.name),
+      ['self_improvement_log', 'self_improvement_review', 'self_improvement_extract_skill'],
     )
     const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]))
     const exec = { agent: { id: 'agent-1' }, signal: undefined }

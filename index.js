@@ -56,14 +56,58 @@ export function apply(ctx, config) {
   // ---- cleanup when an agent leaves the registry -------------------------
   own(() =>
     ctx.on('agent/disposed', (payload) => {
-      const agentId = payload?.agent?.id
+      const agent = payload?.agent
+      const agentId = agent?.id
       if (agentId === undefined) return
       const id = String(agentId)
+      // P3-3: distill the finished session into reflection memories (fire-and-forget).
+      if (settings.memoryReflection?.enabled === true && settings.memoryReflection.onSessionEnd !== false) {
+        try {
+          if (agent?.session && typeof agent.session.deriveMessages === 'function') {
+            const messages = agent.session.deriveMessages()
+            void service.reflect({ agentId: id, sessionId: id, messages }).catch((error) => {
+              log.debug?.(`[memory-lancedb-pro] reflection on dispose failed: ${errorMessage(error)}`)
+            })
+          }
+        } catch (error) {
+          log.debug?.(`[memory-lancedb-pro] reflection on dispose skipped: ${errorMessage(error)}`)
+        }
+      }
       service.releaseAgent(id)
       recallPolicy.release(id)
       injectedTurns.delete(id)
     }),
   )
+
+  // ---- P3-2 session memory: one summary memory per compaction -------------
+  if (settings.sessionMemory?.enabled === true) {
+    own(() =>
+      ctx.on('session/event', (session, event) => {
+        try {
+          if (!event || event.type !== 'compaction/summary') return
+          const summary = event.data?.summary
+          if (typeof summary !== 'string' || summary.trim() === '') return
+          const sessionId = session?.id === undefined ? '' : String(session.id)
+          const agentId = sessionId || 'unknown'
+          void service
+            .captureSessionSummary({
+              sessionId,
+              agentId,
+              summary,
+              compactionId: event.data?.compactionId,
+            })
+            .then((result) => {
+              if (result?.status === 'stored') {
+                log.info?.(`[memory-lancedb-pro] session memory: stored compaction summary (${result.id?.slice?.(0, 8)})`)
+              }
+            })
+            .catch((error) => log.debug?.(`[memory-lancedb-pro] session memory failed: ${errorMessage(error)}`))
+        } catch (error) {
+          log.debug?.(`[memory-lancedb-pro] session memory hook failed: ${errorMessage(error)}`)
+        }
+      }),
+    )
+  }
 
   // ---- auto-recall -------------------------------------------------------
   if (settings.autoRecall) {
@@ -212,6 +256,21 @@ export function apply(ctx, config) {
   void service.init().catch((error) => {
     log.warn(`[memory-lancedb-pro] initialization failed: ${errorMessage(error)}`)
   })
+
+  // ---- P3-4 optional dreaming interval (explicit opt-in) ------------------
+  if (settings.dreaming?.enabled === true && settings.dreaming.autoIntervalMinutes > 0) {
+    own(() => {
+      const intervalMs = settings.dreaming.autoIntervalMinutes * 60 * 1000
+      const timer = setInterval(() => {
+        void service.dream().catch((error) => {
+          log.warn(`[memory-lancedb-pro] dreaming sweep failed: ${errorMessage(error)}`)
+        })
+      }, intervalMs)
+      if (typeof timer.unref === 'function') timer.unref()
+      log.info(`[memory-lancedb-pro] dreaming auto sweep every ${settings.dreaming.autoIntervalMinutes} min`)
+      return () => clearInterval(timer)
+    })
+  }
 
   log.info(
     `[memory-lancedb-pro] registered ${tools.length} memory tools${commandRegistered ? ` and /${MEMORY_COMMAND_NAME}` : ''}; autoCapture=${settings.autoCapture} autoRecall=${settings.autoRecall} smartExtraction=${settings.smartExtraction} embeddingMode=${settings.embedding.mode} scope=${settings.scope} dbPath=${settings.dbPath} tierMaintenance=${settings.tierMaintenance} tierOnAutoRecall=${settings.tierMaintenanceOnAutoRecall}`,

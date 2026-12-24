@@ -47,8 +47,12 @@ DSH Host
 | `memory_forget` | 按 id 或 8+ 前缀永久删除一条记忆 |
 | `memory_stats` | 统计、存储路径、embedding 模式、检索配置 |
 | `memory_list` | 列出最近记忆 |
+| `self_improvement_log` | 追加一条 learning/error 到工作区 `.learnings/LEARNINGS.md` 或 `ERRORS.md`（ID 如 `LRN-YYYYMMDD-001`） |
+| `self_improvement_review` | 汇总 `.learnings` 治理积压：total / pending / high-critical / promoted 与限额 |
+| `self_improvement_extract_skill` | 从学习条目生成 `skills/<name>/SKILL.md` 脚手架并标记 `promoted_to_skill` |
 
 `enableManagementTools: true`（默认）包含后两个管理工具；设为 `false` 只暴露前 4 个。
+`selfImprovement.enabled`（默认 true）注册后三个自我改进工具；`selfImprovement.maxEntries`（默认 500）限制每份 `.learnings` 文件的条目数。
 
 ## `/memory-pro` 命令（运维面）
 
@@ -65,12 +69,18 @@ DSH Host
 | `delete-bulk [--scope s] [--before YYYY-MM-DD] [--category c] [--limit n] [--apply]` | 批量删除。**必须**给 `--before` 和/或 `--category` 收窄条件，否则报错；默认 dry-run（列出匹配数与前 10 条样本，不写库）；只有 `--apply` 才真正删除；作用域限定为一个 `resolveScope()` 结果内 |
 | `upgrade [--scope s] [--dry-run] [--no-llm] [--limit n] [--batch-size n]` | 复用上游 `MemoryUpgrader`：把旧 metadata 升级为 6 类 + L0/L1/L2 smart metadata；`--no-llm` 用简单截断不调用模型 |
 | `reembed --source-db <old-db> [--dry-run] [--skip-existing] [--limit n] [--batch-size n]` | 从旧库只读重嵌入到**当前配置的 `dbPath`（必须是新目录）**；源与目标 realpath 相同直接拒绝（不提供 `--force`）；保留 `id/scope/timestamp/metadata`；缺 scope 的旧行跳过并计数 |
+| `corpus status` | 显示 canonical corpus 开关、workspace 列表、同步间隔与上次同步时间 |
+| `corpus sync [--force]` | 立即同步 `MEMORY.md` 与 `memory/**.md` 到语料索引，打印 documents/chunks/indexed/unchanged/staleDeleted |
+| `corpus read <path> [--from n] [--lines n] [--workspace dir]` | 读取工作区相对路径的语料切片（带行号） |
+| `reflect [--scope s]` | 用当前会话消息生成反思并写入 reflection 记忆（需 `memoryReflection.enabled: true`） |
+| `dream [--scope s] [--all]` | 执行一次 dreaming sweep（light 去重归档 / deep 晋升 / rem 模式反思；需 `dreaming.enabled: true`） |
 
 注意：
 - 确认方式：`delete-bulk` / `reembed` / `upgrade` 都提供 `--dry-run` 预演；破坏性执行用显式 `--apply`。DSH 的 `approval.request()` 需要 open turn 而 slash command 在 turn 之外执行，因此未接入审批弹窗。
 - `export` 不带 `--scope` 是备份语义（导出全库所有 scope）；如要多 agent 隔离请显式带 `--scope`。
 - `upgrade` 的 LLM 路径使用当前插件的 `llmClient`（`llm.mode: dsh` 时调用 DSH 默认模型）；`--no-llm` 不花模型调用。
 - `reembed` 只在目标库为空或你确认目标库不会重复时执行；再次运行请加 `--skip-existing`。
+- `dream` 没有 dry-run/回滚，执行前请先 `/memory-pro export` 备份；`corpus` 需要先配置 `canonicalCorpus.enabled: true` 与 `workspaces`。
 
 ## 配置
 
@@ -125,6 +135,11 @@ DSH Host
 | `extractionPolicy` | `{}` | scope/glob → `full` / `episodic-only` / `none`；`none` 时该 scope 的自动捕获不调用 LLM |
 | `extractionThrottle.maxExtractionsPerHour` | `30` | 每小时最多跑多少次成功抽取（滑动窗口，失败不计数） |
 | `workspaceBoundary.userMdExclusive` | `{}` | `{ enabled: true, filterRecall: true }` 时，留给 USER.md 的身份/画像记忆不参与召回 |
+| `canonicalCorpus` | `{ enabled: false }` | P3-1 工作区语料索引。字段：`enabled`、`workspaces: []`（绝对目录列表；开启且为空时用 `process.cwd()`）、`syncOnSearch: true`、`syncIntervalMs: 60000`、`includeMemoryDir: true`、`includeDreamingArtifacts: false`、`maxFileBytes: 524288`。`includeSessionTranscripts` 固定 false（DSH 无 OpenClaw session JSONL 布局） |
+| `sessionMemory` | `{ enabled: false }` | P3-2：开启后把每次 `compaction/summary` 写成一条 `type: session-summary` 记忆（`memory_category: patterns`、`tier: peripheral`、importance 0.5）。同一 compactionId 只写一次 |
+| `memoryReflection` | `{ enabled: false, onSessionEnd: true, maxInputChars: 8000 }` | P3-3：开启后 `agent/disposed`（`onSessionEnd`）与 `/memory-pro reflect` 用当前 LLM 生成反思，经 `storeReflectionToLanceDB` 写入 reflection 记忆。`smartExtraction:false` 时仍会构建 LLM 客户端供反思使用 |
+| `dreaming` | `{ enabled: false, autoIntervalMinutes: 0 }` | P3-4：开启后持有 `createDreamingEngine`；`phases.light/deep/rem` 可覆盖（`enabled`、`limit`、`dedupeSimilarity`、`minRecallCount`、`minPatternStrength` 等上游字段）；`autoIntervalMinutes > 0` 时定时 sweep（unref，卸载清理）。**无 dry-run / 回滚** |
+| `selfImprovement` | `{ enabled: true, maxEntries: 500 }` | P3-3：是否注册 3 个 `self_improvement_*` 工具与 `.learnings` 条目上限 |
 
 ### embedding
 
@@ -193,11 +208,11 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 # plugin_manager action=install_bundle target=F:\dsh\plugins\dsh-memory-lancedb-pro
 ```
 
-本机已在 desktop profile 通过 `plugin_manager install_bundle` 安装（`application: applied`），`cordis_inspect` 可见 6 个 `memory_*` 工具并完成实测：
+本机已在 desktop profile 通过 `plugin_manager install_bundle` 安装（`application: applied`），`cordis_inspect` 可见 6 个 `memory_*` 工具 + 3 个 `self_improvement_*` 工具并完成实测：
 
 | 验证 | 结果 |
 |---|---|
-| 单测 + 集成测试（`npm test`，63 条） | 63/63 通过 |
+| 单测 + 集成测试（`npm test`，73 条） | 73/73 通过 |
 | P0-1 tier 晋升/降级（真实 LanceDB + 真实 decay/TierManager） | 通过（`test/service.test.mjs` 的 P0-* 用例） |
 | P0-2 连续同 query 重复召回抑制 / 新 query 不抑制 | 通过（`test/recall-policy.test.mjs`、`test/plugin-hooks.test.mjs`） |
 | P0-3 memory_recall 输出 diagnostics、memory_stats.lastRecall | 通过（`test/service.test.mjs`） |
@@ -209,6 +224,10 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 | P2-1 NoisePrototypeBank 初始化 + 传入 SmartExtractor + noisePrototypes 关闭 | 通过（`test/governance.test.mjs`） |
 | P2-2 admission control 拒绝候选 + JSONL 审计落盘 + 统计摘要 | 通过（`test/governance.test.mjs`） |
 | P2-3 ManualEchoLedger 去重 / extractionPolicy none 零 LLM / throttle / userMdExclusive 召回过滤 | 通过（`test/governance.test.mjs`） |
+| P3-1 canonical corpus 新建索引 / 增量同步 / 引用 path+行范围 / 非 md 忽略 / `corpus read` | 通过（`test/p3.test.mjs`） |
+| P3-2 compaction/summary → session-summary 记忆（幂等、可召回、hook 落库） | 通过（`test/p3.test.mjs`） |
+| P3-3 reflection 切片落库 / `self_improvement_log → review → extract_skill` | 通过（`test/p3.test.mjs`） |
+| P3-4 dreaming light phase 归档重复记忆 / disabled 报错 | 通过（`test/p3.test.mjs`） |
 | 真实 LanceDB 存储 → 检索 → 更新 → 删除 | 通过（`test/service.test.mjs`） |
 | hook 注册 / 自动召回注入 / 自动捕获 / 卸载清理 | 通过（`test/plugin-hooks.test.mjs`） |
 | 运行中插件 `memory_stats` | `dbPath=C:\Users\Admin\.dsh\memory-lancedb-pro`、dim=512、FTS available、smartExtraction=true |
@@ -225,14 +244,16 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 - **rerank / 词法检索**：`local` 哈希向量没有语义能力；英文词面/中文单字二元组重叠高的查询效果更好。`bm25` 在空词面重合时可能无召回。
 - **运维命令（P1）**：DSH 用全局命令 `/memory-pro` 替代上游 `memory-pro` CLI；`list/search/stats/export/import/delete/delete-bulk/upgrade/reembed` 已可用。`delete-bulk` 需 `--before`/`--category` 收窄并默认 dry-run，破坏性执行加 `--apply`；`reembed` 只能写入新的 `dbPath`，无 `--force`。未接入审批弹窗（`approval.request` 要求 open turn，slash command 不在 turn 内）。
 - **写入治理（P2）**：`noisePrototypes` 在自动捕获抽取前做 embedding 噪声预过滤（在 `local` 哈希向量下仅近字面重合命中，语义原型检测需要真实 embedding）；`admissionControl` 默认关闭，开启后低质候选被拒且可落 JSONL 审计；`manualEchoGuard` 阻止手动写入的同一文本被自动捕获/兜底重复入库；`extractionPolicy` 的 `none` 让该 scope 零 LLM 调用；`extractionThrottle` 默认每小时 30 次成功抽取，超限返回 `throttled` 并保留缓冲；`workspaceBoundary.userMdExclusive` 让 USER.md 保留的记忆不参与召回。`memory_stats.governance` 汇总这些开关与当前小时计数。
-- **未移植**：canonical corpus 索引、dreaming、reflection/self-improvement 工具、session memory、多 provider 凭据池、Redis 跨机锁、自动备份、`migrate`（从旧 built-in `memory-lancedb` 直接迁移）及 `consolidate`。**OpenAI Codex OAuth 登录明确不做**（`llm.auth: oauth`）：DSH 已有统一模型凭据，用 `llm.mode: dsh` 或 `llm.mode: openai` + `apiKeyEnv` 即可。上游 60 个编译模块全部随包保留，当前约 30 个被实际加载。
-- **未改上游**：`vendor/upstream/*.js` 是上游 `dist/src` 全部 60 个模块的原样拷贝（仅作为 vendored 代码）；其中约 30 个被当前入口实际加载，其余为后续路线图阶段预留；DSH 适配逻辑全部在 `lib/` 与 `index.js`。升级上游时重新拷贝 `dist/` 并跑 `npm test`。
+- **高级记忆形态（P3）**：`canonicalCorpus` 显式开启（默认 false）后索引工作区 `MEMORY.md` / `memory/**.md`，带 path+行号返回，`syncOnSearch` 增量同步（受 `syncIntervalMs` 节流）；`sessionMemory`（默认 false）在收到 DSH `compaction/summary` 时写 `session-summary` 记忆且不参与 tier 晋升；`memoryReflection`（默认 false）在会话结束或 `/memory-pro reflect` 时把会话交给当前 LLM 生成反思并写入 reflection 记忆；`dreaming`（默认 false）在 `/memory-pro dream` 或显式 `autoIntervalMinutes` 时执行 sweep。`self_improvement_*` 三个工具默认开启（`selfImprovement.enabled: false` 可关闭），写 `.learnings/LEARNINGS.md`、`ERRORS.md` 并按需生成 `skills/<name>/SKILL.md`。`memory_stats.advanced` 汇总这些状态。
+  - **未完成**：dreaming 的 dry-run 预演与一键回滚（上游引擎不提供）；执行/定时 sweep 前请 `/memory-pro export` 备份。corpus 写入统一用 `global` scope（上游 agent "main" 规则），`scopeMode: agent` 下不会隔离语料。`memoryReflection`/`dreaming` 依赖真实 LLM 客户端；`llm.mode: dsh` 下通过当前默认模型调用。
+- **未移植**：多 provider 凭据池、Redis 跨机锁、自动备份、`migrate`（从旧 built-in `memory-lancedb` 直接迁移）及 `consolidate`；OpenClaw 专属集成（native memory provider runtime、dreaming bridge、protected transcript recall）不做。**OpenAI Codex OAuth 登录明确不做**（`llm.auth: oauth`）：DSH 已有统一模型凭据，用 `llm.mode: dsh` 或 `llm.mode: openai` + `apiKeyEnv` 即可。上游 60 个编译模块全部随包保留，当前约 40 个被实际加载。
+- **未改上游**：`vendor/upstream/*.js` 是上游 `dist/src` 全部 60 个模块的原样拷贝（仅作为 vendored 代码）；DSH 适配逻辑全部在 `lib/` 与 `index.js`。升级上游时重新拷贝 `dist/` 并跑 `npm test`。
 - **并发**：上游 `MemoryStore` 使用 `proper-lockfile` 做跨进程写锁；本插件在 `close()` 只 `flush()`、不 `destroy()` 单例 store（规避上游 #1035 的 reload 后 store 被销毁问题）。
 - 卸载插件不会删除 `~/.dsh/memory-lancedb-pro` 数据；如需清空请自行删除该目录（先停 DSH）。
 
 ## 路线图
 
-未迁移的上游能力及后续补全计划见 [ROADMAP.md](./ROADMAP.md)：
+全部四个阶段已交付，详情与验收证据见 [ROADMAP.md](./ROADMAP.md)：
 P0 召回与生命周期闭环（TierManager、重复召回抑制）→ P1 运维面（导入导出/批量删除/升级/重嵌入）→
 P2 写入治理（噪声原型库、准入控制、回声防护）→ P3 高级记忆形态（canonical corpus、session memory、reflection、dreaming）。
 
@@ -240,7 +261,7 @@ P2 写入治理（噪声原型库、准入控制、回声防护）→ P3 高级�
 
 ```powershell
 cd F:\dsh\plugins\dsh-memory-lancedb-pro
-npm test          # 63 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance / governance
+npm test          # 73 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance / governance / p3
 ```
 
 测试全部使用真实 LanceDB 临时目录（`os.tmpdir()`），LLM 走注入的 stub；`test/plugin-hooks.test.mjs` 用假 ctx 验证 hook 注册与卸载。`node --test` 在本机沙箱里无法 spawn 子进程，因此脚本使用 `--test-isolation=none`。

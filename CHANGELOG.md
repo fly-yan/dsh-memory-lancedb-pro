@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — P3 高级记忆形态
+
+- **P3-1 Canonical corpus**（`canonicalCorpus.enabled`，默认 false）：复用上游 `CanonicalCorpusIndexer` 索引工作区 `MEMORY.md` 与 `memory/**.md`（`memory/*.txt` 等非 Markdown 忽略）；`workspaces` 为绝对目录列表（默认 `process.cwd()`）。OpenClaw 的 session JSONL 源在 DSH 不适用，强制关闭 `includeSessionTranscripts`。`recall` 返回的语料块带 `corpus: true`、`path`、`startLine`、`endLine`、`workspace`；`syncOnSearch`（默认 true）在每次检索前触发上游增量同步（受 `syncIntervalMs` 节流，未变块不重嵌）。命令：`/memory-pro corpus status|sync [--force]|read <path> [--from n] [--lines n]`。新增 `lib/corpus.js`。
+- **P3-2 Session memory**（`sessionMemory.enabled`，默认 false）：监听 DSH `session/event` 的 `compaction/summary`，把 `event.data.summary` 写成一条 `type: session-summary` 的记忆（`memory_category: patterns`、`tier: peripheral`、importance 0.5、含 compactionId/sessionId/agentId/date），同一 `compactionId` 只写一次；仅显式开启时注册。
+- **P3-3 Reflection + self-improvement**：
+  - `memoryReflection.enabled`（默认 false）：`/memory-pro reflect [--scope s]` 或会话结束（`agent/disposed`、`onSessionEnd`）时，把会话消息交给当前 LLM 生成上游格式的反思 Markdown（含 `## Invariants` / `## Derived` 等节），经上游 `storeReflectionToLanceDB()` 切片为 reflection 记忆落库。LLM/落库失败不阻断会话。
+  - 移植上游 `self_improvement_log` / `self_improvement_review` / `self_improvement_extract_skill` 3 个工具（默认随 `selfImprovement.enabled` 注册），写/读工作区 `.learnings/LEARNINGS.md`、`ERRORS.md`，可从学习条目生成 `skills/<name>/SKILL.md` 脚手架并标记 `promoted_to_skill`。新增 `lib/self-improvement.js`、`lib/reflection.js`。
+- **P3-4 Dreaming**（`dreaming.enabled`，默认 false）：构造上游 `createDreamingEngine()`（light 去重归档、deep 晋升、rem 模式反思）；命令 `/memory-pro dream [--scope s] [--all]` 手动执行一次 sweep；`dreaming.autoIntervalMinutes > 0`（默认 0，显式开启）时按间隔自动 sweep（unref 定时器，卸载时清理）。统计在 `memory_stats.advanced.dreaming.lastSweep`。
+  - 未实现：`dreaming` 的 dry-run 预演与一键回滚（上游引擎本身不提供这两项）；执行前请从 `/memory-pro export` 备份，或先关闭不想执行的 phase。
+- `memory_stats` 新增 `advanced`（canonicalCorpus status、sessionMemory、memoryReflection、dreaming、selfImprovement）。
+- 新增 `test/p3.test.mjs`（10 条）；共 73 条测试。`memory_stats.version` = 0.4.0。
+
 ## 0.3.0 — P2 写入治理
 
 - `noisePrototypes`（默认 true）：构造上游 `NoisePrototypeBank` 传入 `SmartExtractor`；自动捕获在人脑提取前调用 `filterNoiseByEmbeddingWithIndices()`，全部被过滤则本轮不调用模型。`embedding.mode: local` 哈希向量无语义几何，仅近字面重合会命中（真实 embedding 提供语义原型检测）。
