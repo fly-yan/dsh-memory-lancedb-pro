@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 — 修复配置页「host admission check failed」
+
+- `lib/settings-bridge.js`：设置桥现在通过 `ctx.inject(['webServer', 'connection', 'configEditor'], …)` 在**拥有这些依赖的服务上下文**上构建路由与鉴权，不再直接 `ctx.get('connection')`（在未声明 `connection` 依赖的插件上下文里取用会抛错，被旧代码的宽 catch 吞成“host admission check failed”）。
+- 鉴权调用改为 `connection.admit.call(connection, req)`（与 dsh-free-search 一致），并按真实返回值形状判定：`{ peer }` → 放行；`{ rejection: 401|403|503 }` → 返回该状态。`requestRejection` 旧接口同样带 `this` 调用。
+- 503 响应把底层异常信息附在 `error` 中（`host admission check failed: <message>`），便于下次直接定位；测试里的连接桩改为类方法（读 `this`），`index.apply` 集成测试继续通过。
+- 版本 0.5.1；80 条测试全绿。
+
 ## 0.5.0 — P4 配置 UI（侧边栏入口 + 配置页）
 
 - 新增客户端模块 `client.js`（包 `./client` 导出，`dsh.client: { platform: 'web', immediately: true }`），注册：

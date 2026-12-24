@@ -34,7 +34,20 @@ function fakeReq({ method = 'POST', body = undefined, headers = {}, remoteAddres
   }
 }
 
-function fakeCtx({ writableEditor = true, connection = { admit: () => ({}) } } = {}) {
+// A class-style admit(): it reads `this`, so an unbound call throws. This
+// mirrors DSH's Connection service and catches a regression to the bug where
+// the settings page showed "host admission check failed".
+function makeConnection() {
+  return {
+    state: 'ok',
+    admit(_request) {
+      if (this.state !== 'ok') throw new Error('admit called with a wrong this')
+      return { peer: { id: 'peer' } }
+    },
+  }
+}
+
+function fakeCtx({ writableEditor = true, connection = makeConnection() } = {}) {
   const editor = writableEditor
     ? { edit: async (entry, change) => { editor.calls.push({ entry, change }); editor.pending = change(editor.current); return editor.pending } }
     : undefined
@@ -296,7 +309,7 @@ test('index.apply registers the bridge routes via ctx.inject(webServer) and the 
     get(name) {
       if (name === 'webServer') return { register(route) { routes.push(route); return () => {} } }
       if (name === 'configEditor') return editor
-      if (name === 'connection') return { admit: () => ({}) }
+      if (name === 'connection') return makeConnection()
       if (name === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'ark', model: 'deepseek-v4.1-flash' }) }
       return undefined
     },
