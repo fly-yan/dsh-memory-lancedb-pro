@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 — 修复设置桥鉴权：注入 connection.authentication
+
+- 实测报错：`host admission check failed: cannot get property "connection.authentication" without inject`。DSH 的 `connection.admit()` 会读取嵌套服务 `connection.authentication`，Cordis 要求解析 `connection` 的那个上下文显式声明该嵌套依赖。
+- `lib/settings-bridge.js` 的注入列表改为 `['webServer', 'connection', 'connection.authentication', 'configEditor']`（与 dsh-free-search 的做法一致），路由在注入后的 `sctx` 上构建，`ctx.get('connection')` 返回的服务代理因此可正常调用 `admit()`。
+- 测试新增断言：`inject` 调用参数中包含 `connection.authentication`；其余 80 条保持通过。
+
 ## 0.5.1 — 修复配置页「host admission check failed」
 
 - `lib/settings-bridge.js`：设置桥现在通过 `ctx.inject(['webServer', 'connection', 'configEditor'], …)` 在**拥有这些依赖的服务上下文**上构建路由与鉴权，不再直接 `ctx.get('connection')`（在未声明 `connection` 依赖的插件上下文里取用会抛错，被旧代码的宽 catch 吞成“host admission check failed”）。

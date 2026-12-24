@@ -296,6 +296,7 @@ test('index.apply registers the bridge routes via ctx.inject(webServer) and the 
   const { apply } = await import('../index.js')
   const dir = mkdtempSync(path.join(os.tmpdir(), 'dsh-mlp-ui-apply-'))
   const routes = []
+  const injectCalls = []
   const editor = {
     calls: [],
     current: { autoCapture: true },
@@ -313,7 +314,8 @@ test('index.apply registers the bridge routes via ctx.inject(webServer) and the 
       if (name === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'ark', model: 'deepseek-v4.1-flash' }) }
       return undefined
     },
-    inject(_deps, callback) {
+    inject(deps, callback) {
+      injectCalls.push(deps)
       const sctx = {
         get: (name) => ctx.get(name),
         effect(factory) { const dispose = factory(); return () => { if (typeof dispose === 'function') dispose() } },
@@ -328,6 +330,10 @@ test('index.apply registers the bridge routes via ctx.inject(webServer) and the 
       dbPath: dir, embedding: { mode: 'local' }, smartExtraction: false, autoCapture: false, autoRecall: false,
     })
     assert.equal(routes.length, 2, 'both bridge routes registered')
+    assert.ok(
+      injectCalls.some((deps) => deps.includes('connection.authentication')),
+      'bridge injects connection.authentication so connection.admit() may read the nested service',
+    )
     assert.deepEqual(routes.map((r) => r.path), ['/api/memory-lancedb-pro-settings/describe', '/api/memory-lancedb-pro-settings/save'])
     assert.ok(routes.every((r) => r.kind === 'exact' && typeof r.handler === 'function'))
 

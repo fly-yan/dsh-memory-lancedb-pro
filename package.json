@@ -1,6 +1,6 @@
 {
   "name": "@local/memory-lancedb-pro",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "LanceDB-backed long-term memory for DeepSeek Harness: auto-capture, auto-recall, hybrid retrieval, lifecycle decay and memory tools. Ported from OpenClaw memory-lancedb-pro.",
   "type": "module",
