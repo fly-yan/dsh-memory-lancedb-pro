@@ -119,6 +119,12 @@ DSH Host
 | `defaultImportance` | `0.6` | 手动存储缺省重要度 |
 | `tierMaintenance` | `true` | 手动 `memory_recall` 后按 decay 评分评估 tier 晋升/降级并写回 |
 | `tierMaintenanceOnAutoRecall` | `false` | 自动召回注入后也异步累加访问计数并评估 tier（不占注入预算） |
+| `noisePrototypes` | `true` | 构造上游 `NoisePrototypeBank`，在人脑抽取前过滤 embedding 噪声原型 |
+| `manualEchoGuard` | `true` | 手动写入/更新/删除时记录 `ManualEchoLedger`，阻止同一文本被自动捕获再次入库 |
+| `admissionControl` | `{}`（`enabled:false`） | 准入控制，见下节 |
+| `extractionPolicy` | `{}` | scope/glob → `full` / `episodic-only` / `none`；`none` 时该 scope 的自动捕获不调用 LLM |
+| `extractionThrottle.maxExtractionsPerHour` | `30` | 每小时最多跑多少次成功抽取（滑动窗口，失败不计数） |
+| `workspaceBoundary.userMdExclusive` | `{}` | `{ enabled: true, filterRecall: true }` 时，留给 USER.md 的身份/画像记忆不参与召回 |
 
 ### embedding
 
@@ -162,6 +168,21 @@ DSH Host
 
 `tier` 可覆盖的上游阈值（默认值）：`workingAccessThreshold` 3、`workingCompositeThreshold` 0.4、`coreAccessThreshold` 10、`coreCompositeThreshold` 0.7、`coreImportanceThreshold` 0.8、`peripheralCompositeThreshold` 0.15、`peripheralAgeDays` 60。规则：`peripheral → working`（访问次数 + composite）、`working → core`（访问次数 + composite + importance）、`working → peripheral`（composite 低于阈值，或高龄且低访问）、`core → working`（极低 composite 且低访问）。
 
+### admissionControl（P2 写入治理，默认关闭）
+
+开启后每条抽取候选先过准入判定，低于阈值被拒绝且不落库；行为与上游 `AdmissionController` 一致：
+
+```yaml
+admissionControl:
+  enabled: true
+  preset: 'conservative'      # conservative | balanced | aggressive
+  utilityMode: 'standalone'   # standalone | off | batch
+  persistRejectedAudits: true
+  # rejectedAuditFilePath: '~/.dsh/admission-audit/rejections.jsonl'  # 默认 <dbPath>/../admission-audit/rejections.jsonl
+```
+
+可透传字段：`enabled`、`preset`、`utilityMode`、`weights`、`rejectThreshold`、`admitThreshold`、`utilityVetoThreshold`、`noveltyCandidatePoolSize`、`recency`、`typePriors`、`auditMetadata`、`persistRejectedAudits`、`rejectedAuditFilePath`、`model`（其余键被忽略）。每次拒绝都会把 `AdmissionRejectionAuditEntry`（`version: "amac-v1"`）追加为一行 JSONL。`preset` 只选上游预设，不传则用上游默认。
+
 ## 安装与验证
 
 ```powershell
@@ -176,7 +197,7 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 
 | 验证 | 结果 |
 |---|---|
-| 单测 + 集成测试（`npm test`，56 条） | 56/56 通过 |
+| 单测 + 集成测试（`npm test`，63 条） | 63/63 通过 |
 | P0-1 tier 晋升/降级（真实 LanceDB + 真实 decay/TierManager） | 通过（`test/service.test.mjs` 的 P0-* 用例） |
 | P0-2 连续同 query 重复召回抑制 / 新 query 不抑制 | 通过（`test/recall-policy.test.mjs`、`test/plugin-hooks.test.mjs`） |
 | P0-3 memory_recall 输出 diagnostics、memory_stats.lastRecall | 通过（`test/service.test.mjs`） |
@@ -185,6 +206,9 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 | P1-3 upgrade dry-run + `--no-llm` 升级 / reembed 原地拒绝 + 保留 id/scope/timestamp + 幂等 | 通过（`test/maintenance.test.mjs`） |
 | P1-4 list / search / stats 命令视图 | 通过（`test/maintenance.test.mjs`） |
 | `/memory-pro` 命令注册 / help / 卸载清理 | 通过（`test/plugin-hooks.test.mjs`） |
+| P2-1 NoisePrototypeBank 初始化 + 传入 SmartExtractor + noisePrototypes 关闭 | 通过（`test/governance.test.mjs`） |
+| P2-2 admission control 拒绝候选 + JSONL 审计落盘 + 统计摘要 | 通过（`test/governance.test.mjs`） |
+| P2-3 ManualEchoLedger 去重 / extractionPolicy none 零 LLM / throttle / userMdExclusive 召回过滤 | 通过（`test/governance.test.mjs`） |
 | 真实 LanceDB 存储 → 检索 → 更新 → 删除 | 通过（`test/service.test.mjs`） |
 | hook 注册 / 自动召回注入 / 自动捕获 / 卸载清理 | 通过（`test/plugin-hooks.test.mjs`） |
 | 运行中插件 `memory_stats` | `dbPath=C:\Users\Admin\.dsh\memory-lancedb-pro`、dim=512、FTS available、smartExtraction=true |
@@ -200,6 +224,7 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 - **检索诊断（P0-3）**：最近一次 `recall` 的摘要保存在 `service.lastRecallDiagnostics`：来源、`elapsedMs`、`vectorResultCount` / `bm25ResultCount` / `fusedResultCount` / `finalResultCount`、`rerankMode` / `rerankProvider` / `rerankInput` / `afterRerank`、`rerankFallback`、`failureStage`、`errorMessage`。`memory_recall` 工具结果带 `diagnostics` 字段，`memory_stats` 带 `lastRecall` 字段。自动召回 debug 日志含注入条数/候选数、id、turn、被抑制数、耗时；失败日志含 `failureStage`。
 - **rerank / 词法检索**：`local` 哈希向量没有语义能力；英文词面/中文单字二元组重叠高的查询效果更好。`bm25` 在空词面重合时可能无召回。
 - **运维命令（P1）**：DSH 用全局命令 `/memory-pro` 替代上游 `memory-pro` CLI；`list/search/stats/export/import/delete/delete-bulk/upgrade/reembed` 已可用。`delete-bulk` 需 `--before`/`--category` 收窄并默认 dry-run，破坏性执行加 `--apply`；`reembed` 只能写入新的 `dbPath`，无 `--force`。未接入审批弹窗（`approval.request` 要求 open turn，slash command 不在 turn 内）。
+- **写入治理（P2）**：`noisePrototypes` 在自动捕获抽取前做 embedding 噪声预过滤（在 `local` 哈希向量下仅近字面重合命中，语义原型检测需要真实 embedding）；`admissionControl` 默认关闭，开启后低质候选被拒且可落 JSONL 审计；`manualEchoGuard` 阻止手动写入的同一文本被自动捕获/兜底重复入库；`extractionPolicy` 的 `none` 让该 scope 零 LLM 调用；`extractionThrottle` 默认每小时 30 次成功抽取，超限返回 `throttled` 并保留缓冲；`workspaceBoundary.userMdExclusive` 让 USER.md 保留的记忆不参与召回。`memory_stats.governance` 汇总这些开关与当前小时计数。
 - **未移植**：canonical corpus 索引、dreaming、reflection/self-improvement 工具、session memory、多 provider 凭据池、Redis 跨机锁、自动备份、`migrate`（从旧 built-in `memory-lancedb` 直接迁移）及 `consolidate`。**OpenAI Codex OAuth 登录明确不做**（`llm.auth: oauth`）：DSH 已有统一模型凭据，用 `llm.mode: dsh` 或 `llm.mode: openai` + `apiKeyEnv` 即可。上游 60 个编译模块全部随包保留，当前约 30 个被实际加载。
 - **未改上游**：`vendor/upstream/*.js` 是上游 `dist/src` 全部 60 个模块的原样拷贝（仅作为 vendored 代码）；其中约 30 个被当前入口实际加载，其余为后续路线图阶段预留；DSH 适配逻辑全部在 `lib/` 与 `index.js`。升级上游时重新拷贝 `dist/` 并跑 `npm test`。
 - **并发**：上游 `MemoryStore` 使用 `proper-lockfile` 做跨进程写锁；本插件在 `close()` 只 `flush()`、不 `destroy()` 单例 store（规避上游 #1035 的 reload 后 store 被销毁问题）。
@@ -215,7 +240,7 @@ P2 写入治理（噪声原型库、准入控制、回声防护）→ P3 高级�
 
 ```powershell
 cd F:\dsh\plugins\dsh-memory-lancedb-pro
-npm test          # 56 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance
+npm test          # 63 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance / governance
 ```
 
 测试全部使用真实 LanceDB 临时目录（`os.tmpdir()`），LLM 走注入的 stub；`test/plugin-hooks.test.mjs` 用假 ctx 验证 hook 注册与卸载。`node --test` 在本机沙箱里无法 spawn 子进程，因此脚本使用 `--test-isolation=none`。

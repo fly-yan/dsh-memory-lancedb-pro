@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 — P2 写入治理
+
+- `noisePrototypes`（默认 true）：构造上游 `NoisePrototypeBank` 传入 `SmartExtractor`；自动捕获在人脑提取前调用 `filterNoiseByEmbeddingWithIndices()`，全部被过滤则本轮不调用模型。`embedding.mode: local` 哈希向量无语义几何，仅近字面重合会命中（真实 embedding 提供语义原型检测）。
+- `admissionControl`（默认关闭）：透传 `enabled/preset/utilityMode/weights/rejectThreshold/admitThreshold/utilityVetoThreshold/...`；开启时构造 `createAdmissionController()` 并接 `onAdmissionRejected` 写 JSONL 审计（`rejectedAuditFilePath` 默认 `<dbPath>/../admission-audit/rejections.jsonl`，仅 `persistRejectedAudits: true` 时写）。
+- `manualEchoGuard`（默认 true）：`ManualEchoLedger` 接入手动 `memory_store`/`update`/`forget` 与 `SmartExtractor`、兜底捕获。手动写入后同一文本的自动捕获/兜底被去重。
+- `extractionPolicy`（scope/glob → `full`/`episodic-only`/`none`）：`none` 直接跳过捕获，零 LLM 调用。
+- `extractionThrottle.maxExtractionsPerHour`（默认 30）：用上游 `createExtractionRateLimiter` 滑动小时窗口限流，限流返回 `throttled` 并保留缓冲；仅成功产出计入额度。
+- `workspaceBoundary.userMdExclusive`：透传给 extractor，并在 `recall()` 过滤 `USER.md` 保留记忆。
+- `memory_stats` 新增 `governance` 摘要（noisePrototypes/admissionControl/audit 路径/策略/限流计数）；`captureTurn` 新增 `policy-none`、`noise-filtered`、`throttled` 状态。
+- 新增 `test/governance.test.mjs`（7 条）；共 63 条测试。
+
 ## 0.2.0 — P1 运维面（`/memory-pro` 命令）
 
 - 新增 DSH 全局命令 `/memory-pro`（`ctx.commands.register`，缺少 commands 服务的 profile 自动跳过）：

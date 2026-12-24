@@ -73,22 +73,27 @@
 
 **P1 回归结果（2026-12-23）**：`npm test` 56/56 通过（P0 后 42 条 + P1 新增 14 条）。
 
-## P2 — 写入治理（0.3.x）
+## P2 — 写入治理（0.3.x）✅ 已完成（v0.3.0，2026-12-24）
 
 ### P2-1 噪声原型库
-- [ ] 构造 `NoisePrototypeBank` 并传入 `SmartExtractor({ noiseBank })`
-- [ ] 提供 `filterNoiseByEmbedding` 开关（默认跟随 smartExtraction）
+- [x] 构造 `NoisePrototypeBank` 并传入 `SmartExtractor({ noiseBank })`
+- [x] 提供 `filterNoiseByEmbedding` 开关（默认跟随 smartExtraction；配置项 `noisePrototypes`，默认 true）
 - **验收**：相似噪声句被嵌入预过滤拦截；阈值/开关有测试。
+- **完成情况**：`noisePrototypes !== false` 时构造 bank（init 失败仅 debug 日志，不阻断启动）；自动捕获在抽取前调用 `filterNoiseByEmbeddingWithIndices()`，全部被滤则本轮不调用模型、清空缓冲。**注意**：`embedding.mode: local` 的哈希向量没有语义几何，原型过滤只在配置真实 OpenAI 兼容 embedding 时有效；哈希模式下仅近字面重合才会命中，需在 README 说明。
 
 ### P2-2 准入控制（admission control）
-- [ ] 透传 `admissionControl` 配置并构造 `createAdmissionController`
-- [ ] 拒绝审计写本地 JSONL（`admissionRejectionAuditWriter` 等价物）
+- [x] 透传 `admissionControl` 配置并构造 `createAdmissionController`
+- [x] 拒绝审计写本地 JSONL（`admissionRejectionAuditWriter` 等价物）
 - **验收**：重复/低质候选被拒；审计文件落盘；关闭时行为与 v0.1 一致。
+- **完成情况**：`config.js` 的 `normalizeAdmissionControl()` 只保留上游认可键；service 用 `normalizeAdmissionControlConfig()` 归一化，默认 `enabled:false` 保持 v0.1 行为；开启时把 `admissionConfig`、`admissionController`、`onAdmissionRejected`(JSONL 审计 writer) 一同传给 `SmartExtractor`。审计路径遵守上游 `resolveRejectedAuditFilePath()`（`admissionControl.rejectedAuditFilePath`，否则 `<dbPath>/../admission-audit/rejections.jsonl`），仅 `persistRejectedAudits: true` 时写入；写入失败只 warn。
 
 ### P2-3 回声 / 边界 / 策略
-- [ ] `ManualEchoLedger` 接入手动 store 与抽取，抑制「刚手动写入的文本又被自动抽取重复入库」
-- [ ] `workspaceBoundary`、`extractionPolicy`、`extractionThrottle` 配置透传
+- [x] `ManualEchoLedger` 接入手动 store 与抽取，抑制「刚手动写入的文本又被自动抽取重复入库」
+- [x] `workspaceBoundary`、`extractionPolicy`、`extractionThrottle` 配置透传
 - **验收**：手动写入后同一文本的自动捕获被去重；策略 `none` scope 零 LLM 调用。
+- **完成情况**：`manualEchoGuard`（默认 true）时 service 的 `storeMemory` 记录、`updateMemory`/`forgetMemory` 更新 ledger；`_storeFallback` 写入前检查 `manualEchoLedger.match()` 丢弃回声；extractor 配置传入 `manualEchoLedger`。`extractionPolicy` 按 scope/glob 解析，`none` 时 `captureTurn` 直接返回 `policy-none`、零 LLM 调用。`extractionThrottle.maxExtractionsPerHour`（默认 30）用上游 `createExtractionRateLimiter` 实现，限流时 `captureTurn` 返回 `throttled` 并保留缓冲；**仅在模型给出可用结果后计入额度**。`workspaceBoundary.userMdExclusive` 透传给 extractor，并在 `recall()` 用 `filterUserMdExclusiveRecallResults()` 过滤召回结果。
+
+**P2 回归结果（2026-12-24）**：`npm test` 63/63 通过（P1 后 56 条 + P2 新增 7 条）。
 
 ## P3 — 高级记忆形态（0.4.x）
 

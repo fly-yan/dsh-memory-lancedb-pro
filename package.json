@@ -1,6 +1,6 @@
 {
   "name": "@local/memory-lancedb-pro",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "LanceDB-backed long-term memory for DeepSeek Harness: auto-capture, auto-recall, hybrid retrieval, lifecycle decay and memory tools. Ported from OpenClaw memory-lancedb-pro.",
   "type": "module",
@@ -31,7 +31,7 @@
     }
   },
   "scripts": {
-    "test": "node --test --test-isolation=none test/args.test.mjs test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/recall-policy.test.mjs test/service.test.mjs test/plugin-hooks.test.mjs test/maintenance.test.mjs",
+    "test": "node --test --test-isolation=none test/args.test.mjs test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/recall-policy.test.mjs test/service.test.mjs test/plugin-hooks.test.mjs test/maintenance.test.mjs test/governance.test.mjs",
     "test:unit": "node --test --test-isolation=none test/args.test.mjs test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/recall-policy.test.mjs",
     "test:integration": "node --test --test-isolation=none test/service.test.mjs"
   },
