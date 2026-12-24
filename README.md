@@ -21,6 +21,9 @@ DSH Host
    ├─ lib/conversation.js 召回查询 / 捕获对提取 / <relevant-memories> 注入块
    ├─ lib/capture.js      确定性兜底捕获（仅显式 remember / 偏好 / 决策语句）
    ├─ lib/recall-policy.js 连续同 query 重复召回抑制
+   ├─ lib/commands.js     /memory-pro 命令注册（ctx.commands.register）
+   ├─ lib/maintenance.js  export / import / delete-bulk / upgrade / reembed 等运维操作
+   ├─ lib/args.js         命令参数 tokenizer + flag 解析
    └─ vendor/upstream/    上游 dist/src 全部编译产物（60 个 ESM 模块）+ 对应 TypeScript 源（src-ts/，60 个 .ts）
 ```
 
@@ -32,6 +35,7 @@ DSH Host
 | `agent/turn-stopping`（serial） | 取最近一组「真实用户 → 模型」消息对，按 `extractMinMessages` 缓冲后调用 `SmartExtractor.extractAndPersist()`；LLM 没给出可用结果时保留缓冲下次重试；明确判定无可存的记忆时退回确定性兜底 |
 | `agent/disposed` | 清理该 agent 的缓冲/去重状态 |
 | `ctx.tools.register` | 注册记忆工具 |
+| `ctx.commands.register` | 注册全局命令 `/memory-pro`（profile 未组合 commands 服务时自动跳过） |
 
 ## 模型工具
 
@@ -45,6 +49,28 @@ DSH Host
 | `memory_list` | 列出最近记忆 |
 
 `enableManagementTools: true`（默认）包含后两个管理工具；设为 `false` 只暴露前 4 个。
+
+## `/memory-pro` 命令（运维面）
+
+在输入框发送 `/memory-pro <子命令>`，命令在 turn 之外执行，结果直接显示在会话中。输入 `/memory-pro help` 查看完整用法。
+
+| 子命令 | 作用 |
+|---|---|
+| `list [--scope s] [--category c] [--limit n]` | 列出最近记忆（limit 最大 20） |
+| `search <query> [--scope s] [--category c] [--limit n]` | 混合检索并累加 access/tier（同 `memory_recall`），同时打印诊断摘要 |
+| `stats [--scope s]` | 统计、存储路径、embedding、检索配置、上次召回诊断 |
+| `export [--scope s] [--category c] [--format json\|jsonl] [--output file] [--limit n]` | 导出。**默认导出全部 scope 与全部行**（500 行分页读完，无 1000 行截断），含 `id/text/category/scope/importance/timestamp/metadata`、不含向量；仅显式 `--limit` 才截断。`--scope` 用允许的作用域白名单校验 |
+| `import <file> [--scope s] [--dry-run]` | 导入 `{memories:[...]}`、JSON 数组或 JSONL；校验每项、已有 id 跳过（幂等）、保留 `id/scope/timestamp/importance/metadata`、文本用当前 embedder 重新嵌入；没有 id 的条目生成新 UUID；`--scope` 覆盖所有条目 scope，否则保留条目原 scope |
+| `delete <id\|prefix> [--scope s]` | 按完整 id 或 8+ 字符前缀删除一条记忆 |
+| `delete-bulk [--scope s] [--before YYYY-MM-DD] [--category c] [--limit n] [--apply]` | 批量删除。**必须**给 `--before` 和/或 `--category` 收窄条件，否则报错；默认 dry-run（列出匹配数与前 10 条样本，不写库）；只有 `--apply` 才真正删除；作用域限定为一个 `resolveScope()` 结果内 |
+| `upgrade [--scope s] [--dry-run] [--no-llm] [--limit n] [--batch-size n]` | 复用上游 `MemoryUpgrader`：把旧 metadata 升级为 6 类 + L0/L1/L2 smart metadata；`--no-llm` 用简单截断不调用模型 |
+| `reembed --source-db <old-db> [--dry-run] [--skip-existing] [--limit n] [--batch-size n]` | 从旧库只读重嵌入到**当前配置的 `dbPath`（必须是新目录）**；源与目标 realpath 相同直接拒绝（不提供 `--force`）；保留 `id/scope/timestamp/metadata`；缺 scope 的旧行跳过并计数 |
+
+注意：
+- 确认方式：`delete-bulk` / `reembed` / `upgrade` 都提供 `--dry-run` 预演；破坏性执行用显式 `--apply`。DSH 的 `approval.request()` 需要 open turn 而 slash command 在 turn 之外执行，因此未接入审批弹窗。
+- `export` 不带 `--scope` 是备份语义（导出全库所有 scope）；如要多 agent 隔离请显式带 `--scope`。
+- `upgrade` 的 LLM 路径使用当前插件的 `llmClient`（`llm.mode: dsh` 时调用 DSH 默认模型）；`--no-llm` 不花模型调用。
+- `reembed` 只在目标库为空或你确认目标库不会重复时执行；再次运行请加 `--skip-existing`。
 
 ## 配置
 
@@ -150,10 +176,15 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 
 | 验证 | 结果 |
 |---|---|
-| 单测 + 集成测试（`npm test`，42 条） | 42/42 通过 |
+| 单测 + 集成测试（`npm test`，56 条） | 56/56 通过 |
 | P0-1 tier 晋升/降级（真实 LanceDB + 真实 decay/TierManager） | 通过（`test/service.test.mjs` 的 P0-* 用例） |
 | P0-2 连续同 query 重复召回抑制 / 新 query 不抑制 | 通过（`test/recall-policy.test.mjs`、`test/plugin-hooks.test.mjs`） |
 | P0-3 memory_recall 输出 diagnostics、memory_stats.lastRecall | 通过（`test/service.test.mjs`） |
+| P1-1 export 全 scope + 分页无截断 / import round-trip / id 幂等 / 无效条目校验 | 通过（`test/maintenance.test.mjs`，含 1200 行假 store 分页用例） |
+| P1-2 delete-bulk 无收窄条件拒绝 / dry-run 不写库 / `--apply` 仅删作用域内匹配行 | 通过（`test/maintenance.test.mjs`） |
+| P1-3 upgrade dry-run + `--no-llm` 升级 / reembed 原地拒绝 + 保留 id/scope/timestamp + 幂等 | 通过（`test/maintenance.test.mjs`） |
+| P1-4 list / search / stats 命令视图 | 通过（`test/maintenance.test.mjs`） |
+| `/memory-pro` 命令注册 / help / 卸载清理 | 通过（`test/plugin-hooks.test.mjs`） |
 | 真实 LanceDB 存储 → 检索 → 更新 → 删除 | 通过（`test/service.test.mjs`） |
 | hook 注册 / 自动召回注入 / 自动捕获 / 卸载清理 | 通过（`test/plugin-hooks.test.mjs`） |
 | 运行中插件 `memory_stats` | `dbPath=C:\Users\Admin\.dsh\memory-lancedb-pro`、dim=512、FTS available、smartExtraction=true |
@@ -168,7 +199,8 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 - **重复召回抑制（P0-2）**：同一会话连续轮次（turn 间隔 ≤ 1）出现同一归一化 query 时，已在该连续串中注入过的记忆不再注入；若命中池还有新候选则顺位补位，没有则整轮跳过注入。新 query、间隔超过 1 turn 或不同 session 都会开始新的连续串，不误伤新问题。状态在 `agent/disposed` 时释放。自动召回会多取一些候选（`autoRecallMaxItems × 3`，上限 20）用于补位。
 - **检索诊断（P0-3）**：最近一次 `recall` 的摘要保存在 `service.lastRecallDiagnostics`：来源、`elapsedMs`、`vectorResultCount` / `bm25ResultCount` / `fusedResultCount` / `finalResultCount`、`rerankMode` / `rerankProvider` / `rerankInput` / `afterRerank`、`rerankFallback`、`failureStage`、`errorMessage`。`memory_recall` 工具结果带 `diagnostics` 字段，`memory_stats` 带 `lastRecall` 字段。自动召回 debug 日志含注入条数/候选数、id、turn、被抑制数、耗时；失败日志含 `failureStage`。
 - **rerank / 词法检索**：`local` 哈希向量没有语义能力；英文词面/中文单字二元组重叠高的查询效果更好。`bm25` 在空词面重合时可能无召回。
-- **未移植**：OpenClaw 的 CLI（`memory-pro …`）、`openclaw.plugin.json` 配置层、`memory_reembed`/`import`/`export`、canonical corpus 索引、dreaming、reflection/self-improvement 工具、session memory、多 provider 凭据池、Redis 跨机锁、自动备份。**OpenAI Codex OAuth 登录明确不做**（`llm.auth: oauth`）：DSH 已有统一模型凭据，用 `llm.mode: dsh` 或 `llm.mode: openai` + `apiKeyEnv` 即可。上游 60 个编译模块全部随包保留，当前约 30 个被实际加载。
+- **运维命令（P1）**：DSH 用全局命令 `/memory-pro` 替代上游 `memory-pro` CLI；`list/search/stats/export/import/delete/delete-bulk/upgrade/reembed` 已可用。`delete-bulk` 需 `--before`/`--category` 收窄并默认 dry-run，破坏性执行加 `--apply`；`reembed` 只能写入新的 `dbPath`，无 `--force`。未接入审批弹窗（`approval.request` 要求 open turn，slash command 不在 turn 内）。
+- **未移植**：canonical corpus 索引、dreaming、reflection/self-improvement 工具、session memory、多 provider 凭据池、Redis 跨机锁、自动备份、`migrate`（从旧 built-in `memory-lancedb` 直接迁移）及 `consolidate`。**OpenAI Codex OAuth 登录明确不做**（`llm.auth: oauth`）：DSH 已有统一模型凭据，用 `llm.mode: dsh` 或 `llm.mode: openai` + `apiKeyEnv` 即可。上游 60 个编译模块全部随包保留，当前约 30 个被实际加载。
 - **未改上游**：`vendor/upstream/*.js` 是上游 `dist/src` 全部 60 个模块的原样拷贝（仅作为 vendored 代码）；其中约 30 个被当前入口实际加载，其余为后续路线图阶段预留；DSH 适配逻辑全部在 `lib/` 与 `index.js`。升级上游时重新拷贝 `dist/` 并跑 `npm test`。
 - **并发**：上游 `MemoryStore` 使用 `proper-lockfile` 做跨进程写锁；本插件在 `close()` 只 `flush()`、不 `destroy()` 单例 store（规避上游 #1035 的 reload 后 store 被销毁问题）。
 - 卸载插件不会删除 `~/.dsh/memory-lancedb-pro` 数据；如需清空请自行删除该目录（先停 DSH）。
@@ -183,7 +215,7 @@ P2 写入治理（噪声原型库、准入控制、回声防护）→ P3 高级�
 
 ```powershell
 cd F:\dsh\plugins\dsh-memory-lancedb-pro
-npm test          # 42 条：config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks
+npm test          # 56 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance
 ```
 
 测试全部使用真实 LanceDB 临时目录（`os.tmpdir()`），LLM 走注入的 stub；`test/plugin-hooks.test.mjs` 用假 ctx 验证 hook 注册与卸载。`node --test` 在本机沙箱里无法 spawn 子进程，因此脚本使用 `--test-isolation=none`。

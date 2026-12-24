@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto'
 import { resolveSettings } from './lib/config.js'
 import { MemoryService } from './lib/service.js'
 import { buildTools } from './lib/tools.js'
+import { buildMemoryCommand, MEMORY_COMMAND_NAME } from './lib/commands.js'
 import {
   MEMORY_SOURCE_KIND,
   formatRecallBlock,
@@ -187,6 +188,25 @@ export function apply(ctx, config) {
     own(() => ctx.tools.register(definition))
   }
 
+  // ---- human-facing maintenance command (optional commands service) -------
+  let commandsService
+  try {
+    commandsService = typeof ctx.get === 'function' ? ctx.get('commands') : ctx.commands
+  } catch {
+    commandsService = undefined
+  }
+  const commandRegistered = Boolean(commandsService && typeof commandsService.register === 'function')
+  if (commandRegistered) {
+    own(() => {
+      const dispose = commandsService.register(buildMemoryCommand({ service, log }))
+      service.commandRegistered = true
+      return () => {
+        service.commandRegistered = false
+        if (typeof dispose === 'function') dispose()
+      }
+    })
+  }
+
   // Warm the store in the background; failures are reported but do not break
   // plugin activation (tools will return ok:false and hooks silently skip).
   void service.init().catch((error) => {
@@ -194,7 +214,7 @@ export function apply(ctx, config) {
   })
 
   log.info(
-    `[memory-lancedb-pro] registered ${tools.length} memory tools; autoCapture=${settings.autoCapture} autoRecall=${settings.autoRecall} smartExtraction=${settings.smartExtraction} embeddingMode=${settings.embedding.mode} scope=${settings.scope} dbPath=${settings.dbPath} tierMaintenance=${settings.tierMaintenance} tierOnAutoRecall=${settings.tierMaintenanceOnAutoRecall}`,
+    `[memory-lancedb-pro] registered ${tools.length} memory tools${commandRegistered ? ` and /${MEMORY_COMMAND_NAME}` : ''}; autoCapture=${settings.autoCapture} autoRecall=${settings.autoRecall} smartExtraction=${settings.smartExtraction} embeddingMode=${settings.embedding.mode} scope=${settings.scope} dbPath=${settings.dbPath} tierMaintenance=${settings.tierMaintenance} tierOnAutoRecall=${settings.tierMaintenanceOnAutoRecall}`,
   )
 
   return () => {

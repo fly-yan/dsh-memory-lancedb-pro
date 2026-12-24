@@ -42,29 +42,36 @@
 
 **P0 回归结果（2026-12-23）**：`npm test` 42/42 通过（原 28 条 + P0 新增 14 条）。
 
-## P1 — 运维面（0.2.x）
+## P1 — 运维面（0.2.x）✅ 已完成（v0.2.0，2026-12-23）
 
-上游 `memory-pro` CLI 在 DSH 里没有对应物；用 DSH `commands` 服务注册 `/memory-pro`（或评测后改为工具），
-数据层复用上游 `MemoryStore` 现有方法，不新增存储格式。
+上游 `memory-pro` CLI 在 DSH 里没有对应物；本次用 DSH `commands` 服务注册全局命令 `/memory-pro`（`ctx.commands.register`），
+数据层复用上游 `MemoryStore` 现有方法（`list` / `importEntry` / `delete` / `hasId` / `patchMetadata`），不新增存储格式。
+实现位于 `lib/args.js`、`lib/maintenance.js`、`lib/commands.js`。
 
 ### P1-1 导入 / 导出
-- [ ] JSON / JSONL 导出（默认全 scope、无 1000 行截断；显式 `--limit` 才截断）
-- [ ] 导入时校验 schema，保留 id/timestamp，支持 `--dry-run`
+- [x] JSON / JSONL 导出（默认全 scope、无 1000 行截断；显式 `--limit` 才截断）
+- [x] 导入时校验 schema，保留 id/scope/timestamp/importance/metadata，支持 `--dry-run`
 - **验收**：导出→删除库→导入后条目数、id、text、timeline 一致；跨 scope 导出不丢非 global 数据。
+- **完成情况**：导出用 `fetchAllEntries()` 按 500 行分页读完（`test/maintenance.test.mjs` 用 1200 行假 store 验证三页无截断）；`--format json|jsonl`、`--output <file>`。导入支持 `{memories:[...]}`、裸数组、JSONL；已有 id 跳过（幂等），缺失 id 生成 UUID；无效条目计数并报前 20 条原因。`--scope` 覆盖所有条目 scope，否则保留每条原 scope。round-trip 断言 id/text/scope/timestamp/importance/metadata 全等。
 
 ### P1-2 批量删除 / 清理
-- [ ] `delete <id|prefix>`、`delete-bulk --scope --before --dry-run`
-- [ ] 高风险操作走 DSH 的确认/审批交互，默认 dry-run
+- [x] `delete <id|prefix>`、`delete-bulk --scope --before --dry-run`
+- [x] 高风险操作必须先预览、再显式 `--apply` 才执行（默认 dry-run）
 - **验收**：无过滤条件的批量删除被拒绝；dry-run 不写库。
+- **实现说明**：原计划的 DSH `approval` 交互经 `cordis_inspect` 核对不可用于此处——`ctx.approval.request()` 要求存在 open turn 且需要 `toolName`，而 slash command 在 turn 之外执行；因此改为「先跑 dry-run 预览，再加 `--apply` 执行」的显式确认门。`delete-bulk` 强制要求 `--before` 和/或 `--category` 作为收窄条件（否则直接报错），作用域限定在一个 `resolveScope()` 结果内；`--limit` 可再限制执行条数。
 
 ### P1-3 升级与重嵌入
-- [ ] `upgrade`（legacy metadata → smart metadata，支持 `--no-llm`）
-- [ ] `reembed`：**只允许新 dbPath**，拒绝原地强制；保留 id/timestamp
+- [x] `upgrade`（legacy metadata → smart metadata，支持 `--no-llm`、`--dry-run`、`--limit`、`--scope`、`--batch-size`）
+- [x] `reembed --source-db <old>`：**只允许新 dbPath**，拒绝原地强制（无 `--force`）；保留 id/scope/timestamp/metadata；`--dry-run`、`--skip-existing`、`--limit`、`--batch-size`
 - **验收**：fixture 旧库升级后语义字段完整；reembed 后向量维度正确且行数不变。
+- **完成情况**：`upgrade` 复用上游 `createMemoryUpgrader()`；`--no-llm` 传入 null LLM；`--dry-run` 只 `countLegacy`。`reembed` 用 `loadLanceDB()` 直接只读源库，目标为当前 `dbPath`；源/目标 realpath 相同即拒绝；批量 `embedBatchPassage()` 后用 `importEntry` 写回，缺 scope 的行计入 `scopeless` 跳过。证据：`test/maintenance.test.mjs` 的 upgrade / reembed 用例。
 
 ### P1-4 统计与列表的 CLI 化
-- [ ] `list / search / stats` 对齐现有 `memory_list / memory_recall / memory_stats`
+- [x] `list / search / stats` 对齐现有 `memory_list / memory_recall / memory_stats`（同一 service 方法）
 - **验收**：CLI 与工具输出同源。
+- **完成情况**：`/memory-pro list|search|stats` 直接调用 `service.listMemories / recall / stats`；`search` 同时打印 `lastRecallDiagnostics` 摘要。
+
+**P1 回归结果（2026-12-23）**：`npm test` 56/56 通过（P0 后 42 条 + P1 新增 14 条）。
 
 ## P2 — 写入治理（0.3.x）
 

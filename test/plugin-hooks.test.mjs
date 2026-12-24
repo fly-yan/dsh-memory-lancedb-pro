@@ -11,10 +11,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 function makeCtx() {
   const handlers = new Map()
   const toolMap = new Map()
+  const commandMap = new Map()
   const logs = []
   const ctx = {
     handlers,
     toolMap,
+    commandMap,
     logs,
     logger: {
       info: (...args) => logs.push(['info', args.join(' ')]),
@@ -23,6 +25,14 @@ function makeCtx() {
     },
     get(name) {
       if (name === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'ark', model: 'deepseek-v4.1-flash' }) }
+      if (name === 'commands') {
+        return {
+          register(definition) {
+            commandMap.set(definition.name, definition)
+            return () => commandMap.delete(definition.name)
+          },
+        }
+      }
       return undefined
     },
     on(event, handler) {
@@ -76,6 +86,10 @@ test('apply registers DSH hooks + tools, auto-recall injects, auto-capture store
     assert.equal(ctx.handlers.get('agent/pre-step')?.length, 1)
     assert.equal(ctx.handlers.get('agent/turn-stopping')?.length, 1)
     assert.equal(ctx.handlers.get('agent/disposed')?.length, 1)
+    assert.ok(ctx.commandMap.has('memory-pro'), 'the /memory-pro command is registered')
+    const helpResult = await ctx.commandMap.get('memory-pro').handler({ rawInput: 'help', agent: { id: 'agent-1' } })
+    assert.equal(helpResult.kind, 'success')
+    assert.match(helpResult.text, /\/memory-pro/)
 
     const storeTool = ctx.toolMap.get('memory_store')
     const stored = await storeTool.execute(
@@ -148,6 +162,7 @@ test('apply registers DSH hooks + tools, auto-recall injects, auto-capture store
     // Disposing removes every registration.
     dispose()
     assert.equal(ctx.toolMap.size, 0)
+    assert.equal(ctx.commandMap.size, 0)
     assert.equal(ctx.handlers.get('agent/pre-step')?.length, 0)
     assert.equal(ctx.handlers.get('agent/turn-stopping')?.length, 0)
   } finally {

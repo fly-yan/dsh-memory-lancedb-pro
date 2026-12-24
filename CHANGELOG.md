@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 — P1 运维面（`/memory-pro` 命令）
+
+- 新增 DSH 全局命令 `/memory-pro`（`ctx.commands.register`，缺少 commands 服务的 profile 自动跳过）：
+  - `list` / `search <query>` / `stats`：与 `memory_list` / `memory_recall` / `memory_stats` 同源。
+  - `export [--scope s] [--category c] [--format json|jsonl] [--output file] [--limit n]`：默认导出全部 scope，500 行分页读完全库（无 1000 行截断）；仅显式 `--limit` 才截断；不含向量。
+  - `import <file> [--scope s] [--dry-run]`：支持 `{memories:[...]}` / JSON 数组 / JSONL；校验 schema、跳过已存在 id、保留 id/scope/timestamp/importance/metadata，文本用当前 embedder 重嵌入；无 id 生成 UUID。
+  - `delete <id|prefix> [--scope s]`；`delete-bulk [--scope s] [--before date] [--category c] [--limit n] [--apply]`：强制收窄条件（`--before` 和/或 `--category`），默认 dry-run，仅 `--apply` 执行。
+  - `upgrade [--scope s] [--dry-run] [--no-llm] [--limit n] [--batch-size n]`：复用上游 `MemoryUpgrader`（legacy metadata → L0/L1/L2 smart metadata）。
+  - `reembed --source-db <old> [--dry-run] [--skip-existing] [--limit n] [--batch-size n]`：只读源库、写入当前 `dbPath`；源与目标 realpath 相同直接拒绝（无 `--force`）；保留 id/scope/timestamp/metadata。
+- 新增 `lib/args.js`（引号/Windows 路径安全的 tokenizer + flag 解析）、`lib/maintenance.js`、`lib/commands.js`。
+- 新增 `test/args.test.mjs`、`test/maintenance.test.mjs`（真实 LanceDB，含 1200 行分页/round-trip/幂等/dry-run/原地 reembed 拒绝），`test/plugin-hooks.test.mjs` 增加命令注册与卸载断言；共 56 条测试。
+- 确认 DSH `approval.request()` 要求 open turn，slash command 在 turn 之外不能使用，改用显式 `--apply` 确认门。
+
 ## 0.1.1 — P0 召回与生命周期闭环
 
 - **P0-1 TierManager**：`lib/service.js` 构造上游 `createTierManager()`，手动 `memory_recall` 在更新访问计数后，对命中条目 + 该 scope 最近 100 条做衰减评分并执行 tier 晋升/降级，只写回实际发生迁移的 `tier` / `tier_updated_at`。支持 `tier.*` 阈值覆盖。
