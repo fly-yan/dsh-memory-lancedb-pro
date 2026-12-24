@@ -82,6 +82,19 @@ DSH Host
 - `reembed` 只在目标库为空或你确认目标库不会重复时执行；再次运行请加 `--skip-existing`。
 - `dream` 没有 dry-run/回滚，执行前请先 `/memory-pro export` 备份；`corpus` 需要先配置 `canonicalCorpus.enabled: true` 与 `workspaces`。
 
+## 配置界面（侧边栏「长期记忆」）
+
+插件自带一个客户端配置页（`client.js`，`dsh.client` 清单）：
+
+- **入口**：左侧全局列表（截图里「插件 / 插件市场 / 上下文洞察 / 免费搜索 / MCP 连接器」这一栏）中新增「**长期记忆**」，位于「免费搜索」之后；点开右侧主面板就是配置页。
+- **原生插件页**：同一配置页也通过 `plugins.bundle.config` 槽位嵌在「插件」页的 `@local/memory-lancedb-pro` 详情里。
+- **页面内容**：运行状态（embedding 引擎与维度、记忆条数、FTS 可用性、智能提取、`/memory-pro` 是否注册、数据库路径、写入权限、上次召回诊断）+ 分组表单：基础与开关、Embedding、LLM、检索 retrieval、P2 写入治理、P3 高级形态。字段说明与默认值见下方配置章节。
+- **保存**：表单只提交你改动过的字段；Host 端做白名单与类型校验，用 `ctx.configEditor.edit()` 写入 profile patch 里 `dsh-memory-lancedb-pro` 的 config，随后插件自动重载。API Key 不回显（只显示「已配置 / 未配置」，留空表示保持原值）。
+- **安全**：桥接路由只接受 POST，做同源/Origin 校验并叠加 DSH 的 `connection.admit` 准入；页面自身在缺少 `configEditor` 时降级为只读并显示原因。
+- **首次启用 0.5.0**：Host 侧桥接模块是在应用进程启动时加载的，**请重启一次 DSH 应用**再点「长期记忆」；仅更新 `client.js` 的部分已由客户端热更新生效（`sidebar.panellist` 中已能看到 `memory-lancedb-pro` 活跃条目）。若页面显示无法连接 Host 或 read-only，重启 DSH 即可。
+
+桥接接口（仅供页面与测试使用）：`POST /api/memory-lancedb-pro-settings/describe` 返回 `{ writable, writableReason, config, status }`；`POST /api/memory-lancedb-pro-settings/save` body `{ config: {…patch} }`。
+
 ## 配置
 
 配置位于 profile patch（由 bundle 的 `cordis.patch.yml` 提供默认行）里的 `dsh-memory-lancedb-pro` 行。已落盘的运行配置当前为：
@@ -212,7 +225,7 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 
 | 验证 | 结果 |
 |---|---|
-| 单测 + 集成测试（`npm test`，73 条） | 73/73 通过 |
+| 单测 + 集成测试（`npm test`，80 条） | 80/80 通过 |
 | P0-1 tier 晋升/降级（真实 LanceDB + 真实 decay/TierManager） | 通过（`test/service.test.mjs` 的 P0-* 用例） |
 | P0-2 连续同 query 重复召回抑制 / 新 query 不抑制 | 通过（`test/recall-policy.test.mjs`、`test/plugin-hooks.test.mjs`） |
 | P0-3 memory_recall 输出 diagnostics、memory_stats.lastRecall | 通过（`test/service.test.mjs`） |
@@ -228,6 +241,7 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 | P3-2 compaction/summary → session-summary 记忆（幂等、可召回、hook 落库） | 通过（`test/p3.test.mjs`） |
 | P3-3 reflection 切片落库 / `self_improvement_log → review → extract_skill` | 通过（`test/p3.test.mjs`） |
 | P3-4 dreaming light phase 归档重复记忆 / disabled 报错 | 通过（`test/p3.test.mjs`） |
+| P4 配置 UI：patch 校验/合并/脱敏、describe/save 路由、鉴权拒绝、只读降级、client 槽位注册、`index.apply` 注册 webServer 路由 | 通过（`test/settings-bridge.test.mjs`） |
 | 真实 LanceDB 存储 → 检索 → 更新 → 删除 | 通过（`test/service.test.mjs`） |
 | hook 注册 / 自动召回注入 / 自动捕获 / 卸载清理 | 通过（`test/plugin-hooks.test.mjs`） |
 | 运行中插件 `memory_stats` | `dbPath=C:\Users\Admin\.dsh\memory-lancedb-pro`、dim=512、FTS available、smartExtraction=true |
@@ -261,7 +275,7 @@ P2 写入治理（噪声原型库、准入控制、回声防护）→ P3 高级�
 
 ```powershell
 cd F:\dsh\plugins\dsh-memory-lancedb-pro
-npm test          # 73 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance / governance / p3
+npm test          # 80 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance / governance / p3 / settings-bridge
 ```
 
 测试全部使用真实 LanceDB 临时目录（`os.tmpdir()`），LLM 走注入的 stub；`test/plugin-hooks.test.mjs` 用假 ctx 验证 hook 注册与卸载。`node --test` 在本机沙箱里无法 spawn 子进程，因此脚本使用 `--test-isolation=none`。

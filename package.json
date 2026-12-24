@@ -1,6 +1,6 @@
 {
   "name": "@local/memory-lancedb-pro",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "LanceDB-backed long-term memory for DeepSeek Harness: auto-capture, auto-recall, hybrid retrieval, lifecycle decay and memory tools. Ported from OpenClaw memory-lancedb-pro.",
   "type": "module",
@@ -8,11 +8,13 @@
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "index.js",
+    "client.js",
     "lib/",
     "vendor/upstream/",
     "locale/",
@@ -28,10 +30,18 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   },
   "scripts": {
-    "test": "node --test --test-isolation=none test/args.test.mjs test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/recall-policy.test.mjs test/service.test.mjs test/plugin-hooks.test.mjs test/maintenance.test.mjs test/governance.test.mjs test/p3.test.mjs",
+    "test": "node --test --test-isolation=none test/args.test.mjs test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/recall-policy.test.mjs test/service.test.mjs test/plugin-hooks.test.mjs test/maintenance.test.mjs test/governance.test.mjs test/p3.test.mjs test/settings-bridge.test.mjs",
     "test:unit": "node --test --test-isolation=none test/args.test.mjs test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/recall-policy.test.mjs",
     "test:integration": "node --test --test-isolation=none test/service.test.mjs"
   },

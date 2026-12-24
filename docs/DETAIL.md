@@ -17,6 +17,10 @@
 
 命令还支持 `corpus status|sync|read`、`reflect`、`dream`。
 
+## 侧边栏「长期记忆」配置页
+
+左侧全局列表（插件 / 插件市场 / 上下文洞察 / 免费搜索 这一栏）中新增 **长期记忆** 入口；「插件」页里本 bundle 的详情页内也嵌有同一配置页。页面显示运行状态（embedding 引擎、记忆条数、FTS、上次召回）并可编辑基础开关、Embedding、LLM、检索、写入治理与高级形态配置；保存后通过 DSH 配置编辑器写回，插件自动重载。API Key 不回显。首次使用 0.5.0 需重启一次 DSH 应用以加载 Host 侧设置桥。
+
 ## 快速开始
 
 安装后无需任何 API Key：`embedding.mode: auto` 在没有配置 provider 时自动使用内置词法哈希向量（512 维），检索偏向 BM25；`llm.mode: dsh` 通过 DSH 默认模型执行智能提取。

@@ -120,6 +120,19 @@
 - [ ] dry-run 可见合并计划；应用后可回滚（**未实现**，见下）
 - **完成情况**：`dreaming.enabled` 默认 false 时构造并持有 `createDreamingEngine(...)`；`/memory-pro dream [--scope s] [--all]` 调 `runSweep()`，结果写 `memory_stats.advanced.dreaming.lastSweep`；`autoIntervalMinutes > 0` 时 `setInterval`（unref，卸载 clearInterval）。light phase 用真实向量相似度去重归档；deep/rem 需满足各自阈值。测试：P3-4 两条（真实去重归档、disabled 报错）。**未完成项**：dreaming 的 dry-run 预演/回滚上游引擎不提供，本轮未自行实现；执行 sweep 前请 `/memory-pro export` 备份。另外 light phase 的去重依赖真实语义向量，`embedding.mode: local` 哈希向量只有近乎相同文本的 cosine 才会 ≥ 阈值。
 
+## P4 — 配置 UI（0.5.x）✅ 已完成（v0.5.0，2026-12-24）
+
+> 起因：P0–P3 只有 YAML 配置，用户要求把配置做成 DSH 里的界面。
+
+### P4-1 侧边栏入口 + 配置页 + 原生插件页槽位
+- [x] `client.js` 注册 `sidebar.panellist`（id `memory-lancedb-pro`，label「长期记忆」，order 31）
+- [x] `main`（key `memory-lancedb-pro`）主面板配置页；`plugins.bundle.config`（key `@local/memory-lancedb-pro`）同一页嵌入「插件」页
+- [x] 分组表单 + 状态卡片；只提交改动字段；API Key不回显；保存走 `ctx.configEditor.edit(entry, change)`；Host 侧白名单校验与同源/connection.admit 鉴权
+- [x] `lib/settings-bridge.js`：`/api/memory-lancedb-pro-settings/describe`、`/save`，通过 `ctx.inject(['webServer'], …)` + `sctx.effect(() => webServer.register(route))` 注册
+- **验收**：client 槽位注册断言、路由 describe/save/错误/鉴权/只读降级、`index.apply` webServer 路由集成；共 7 条新测试（总 80）。
+- **完成情况 / 证据**：`test/settings-bridge.test.mjs` 7 条全过；`cordis_inspect` 客户端 `sidebar.panellist` occupants 中确认 `memory-lancedb-pro` active=true，order=31。**运行中 Host 热重载限制**：`client.js` 已由客户端热更新生效；Host 新桥接代码在现有应用进程里因 ESM 缓存未重新执行（`memory_stats.version` 仍报 0.4.0，subagent 同样），需重启一次 DSH 应用后 bridge 才会生效，随后点「长期记忆」即可。由于桌面 CUA 授权超时未能实际点击页面验证；`index.apply` 的 HTTP 假请求集成测试已覆盖 bridge 行为。重启后若页面提示无法连接 Host，请先确认这一项。
+- **未做**：自定义主题以外皮肤、密钥管理 UI（API Key 写入仍建议走 DSH 凭据 `apiKeyEnv`）、多 profile 切换。
+
 ## 明确不做 / 暂缓
 
 - OpenClaw 专属宿主集成（native memory provider runtime、dreaming bridge、protected transcript recall）：与 DSH API 不兼容，除非有明确需求。

@@ -22,6 +22,7 @@ import { resolveSettings } from './lib/config.js'
 import { MemoryService } from './lib/service.js'
 import { buildTools } from './lib/tools.js'
 import { buildMemoryCommand, MEMORY_COMMAND_NAME } from './lib/commands.js'
+import { registerSettingsBridge } from './lib/settings-bridge.js'
 import {
   MEMORY_SOURCE_KIND,
   formatRecallBlock,
@@ -37,6 +38,7 @@ export function apply(ctx, config) {
   const settings = resolveSettings(config)
   const log = createLogger(ctx)
   const service = new MemoryService({ ctx, settings, log })
+  const entry = ctx?.fiber?.entry
 
   /** @type {Array<() => void>} */
   const disposers = []
@@ -251,6 +253,9 @@ export function apply(ctx, config) {
     })
   }
 
+  // ---- P4 settings UI bridge (web page → host config editor) --------------
+  const settingsBridgeRegistered = registerSettingsBridge(ctx, { service, settings, entry, log })
+
   // Warm the store in the background; failures are reported but do not break
   // plugin activation (tools will return ok:false and hooks silently skip).
   void service.init().catch((error) => {
@@ -273,7 +278,7 @@ export function apply(ctx, config) {
   }
 
   log.info(
-    `[memory-lancedb-pro] registered ${tools.length} memory tools${commandRegistered ? ` and /${MEMORY_COMMAND_NAME}` : ''}; autoCapture=${settings.autoCapture} autoRecall=${settings.autoRecall} smartExtraction=${settings.smartExtraction} embeddingMode=${settings.embedding.mode} scope=${settings.scope} dbPath=${settings.dbPath} tierMaintenance=${settings.tierMaintenance} tierOnAutoRecall=${settings.tierMaintenanceOnAutoRecall}`,
+    `[memory-lancedb-pro] registered ${tools.length} memory tools${commandRegistered ? ` and /${MEMORY_COMMAND_NAME}` : ''}${settingsBridgeRegistered ? ' and the settings bridge' : ''}; autoCapture=${settings.autoCapture} autoRecall=${settings.autoRecall} smartExtraction=${settings.smartExtraction} embeddingMode=${settings.embedding.mode} scope=${settings.scope} dbPath=${settings.dbPath} tierMaintenance=${settings.tierMaintenance} tierOnAutoRecall=${settings.tierMaintenanceOnAutoRecall}`,
   )
 
   return () => {

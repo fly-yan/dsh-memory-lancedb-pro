@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 — P4 配置 UI（侧边栏入口 + 配置页）
+
+- 新增客户端模块 `client.js`（包 `./client` 导出，`dsh.client: { platform: 'web', immediately: true }`），注册：
+  - `sidebar.panellist`：左侧列表新增「长期记忆」入口（id `memory-lancedb-pro`，order 31，位于「免费搜索」之后、「MCP 连接器」之前）；
+  - `main`（key `memory-lancedb-pro`）：配置页；
+  - `plugins.bundle.config`（key `@local/memory-lancedb-pro`）：同样的配置页嵌在「插件」页该 bundle 详情里。
+- 配置页内容：运行状态卡片（embedding 引擎/维度、记忆条数、FTS、智能提取、`/memory-pro` 是否注册、数据库路径、写入权限、上次召回）；基础与开关、Embedding、LLM、检索 retrieval、P2 写入治理、P3 高级形态各分组表单。只列出真正可改的字段；API Key 不回显（只显示已配置/未配置，留空保持）。
+- 新增 Host 桥 `lib/settings-bridge.js`：在 `webServer` 上注册两个鉴权 POST 路由 `/api/memory-lancedb-pro-settings/describe` 与 `/save`；同源校验 + DSH `connection.admit` 准入；写入走 `ctx.configEditor.edit(entry, change)`，绝不自行改 profile 的 YAML。保存只发送相对初始表单有变化的字段，嵌套对象按 key 合并、数组整体替换、空 secret 不覆盖已存值；服务端对白名单之外的字段/类型错误返回 400。`describe` 在缺少 `configEditor` 或 entry 时标为只读并说明原因，保存返回 409。
+- `memory_stats.version` 变为 0.5.0（`package.json` 同步）；`memory_stats` 没有新增字段（UI 状态走桥的 describe）。
+- 新增 `test/settings-bridge.test.mjs`（7 条）：patch 校验/合并、脱敏、路由 describe/save/错误路径、鉴权拒绝、无编辑器只读、client 注册断言、`index.apply` 的 webServer 路由集成。共 80 条测试。
+- **注意**：Host 侧新桥接需要重启 DSH 应用后才会在正在运行的进程里生效（纯 Host 模块有 ESM 缓存）；客户端侧 `client.js` 已通过客户端热更新注册成功。重启后打开「长期记忆」即可看到配置页。
+
 ## 0.4.0 — P3 高级记忆形态
 
 - **P3-1 Canonical corpus**（`canonicalCorpus.enabled`，默认 false）：复用上游 `CanonicalCorpusIndexer` 索引工作区 `MEMORY.md` 与 `memory/**.md`（`memory/*.txt` 等非 Markdown 忽略）；`workspaces` 为绝对目录列表（默认 `process.cwd()`）。OpenClaw 的 session JSONL 源在 DSH 不适用，强制关闭 `includeSessionTranscripts`。`recall` 返回的语料块带 `corpus: true`、`path`、`startLine`、`endLine`、`workspace`；`syncOnSearch`（默认 true）在每次检索前触发上游增量同步（受 `syncIntervalMs` 节流，未变块不重嵌）。命令：`/memory-pro corpus status|sync [--force]|read <path> [--from n] [--lines n]`。新增 `lib/corpus.js`。
