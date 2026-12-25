@@ -126,7 +126,7 @@
 
 ### P4-1 侧边栏入口 + 配置页 + 原生插件页槽位
 - [x] `client.js` 注册 `sidebar.panellist`（id `memory-lancedb-pro`，label「长期记忆」，order 31）
-- [x] `main`（key `memory-lancedb-pro`）主面板配置页；`plugins.bundle.config`（key `@local/memory-lancedb-pro`）同一页嵌入「插件」页
+- [x] `main`（key `memory-lancedb-pro`）主面板配置页；`plugins.bundle.config`（key `dsh-memory-lancedb-pro`）同一页嵌入「插件」页
 - [x] 分组表单 + 状态卡片；只提交改动字段；API Key不回显；保存走 `ctx.configEditor.edit(entry, change)`；Host 侧白名单校验与同源/connection.admit 鉴权
 - [x] `lib/settings-bridge.js`：`/api/memory-lancedb-pro-settings/describe`、`/save`，通过 `ctx.inject(['webServer'], …)` + `sctx.effect(() => webServer.register(route))` 注册
 - **验收**：client 槽位注册断言、路由 describe/save/错误/鉴权/只读降级、`index.apply` webServer 路由集成；共 7 条新测试（总 80）。

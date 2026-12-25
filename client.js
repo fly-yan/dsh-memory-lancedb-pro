@@ -10,7 +10,7 @@
  * /api/memory-lancedb-pro-settings. Styling uses DSH theme tokens only.
  */
 window.__ModuleLoader__.load({
-  id: '@local/memory-lancedb-pro',
+  id: 'dsh-memory-lancedb-pro',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -505,7 +505,7 @@ window.__ModuleLoader__.load({
           MemoryPage,
         ))
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register(
-          { name: 'plugins.bundle.config', key: '@local/memory-lancedb-pro' },
+          { name: 'plugins.bundle.config', key: 'dsh-memory-lancedb-pro' },
           MemoryPage,
         ))
       },

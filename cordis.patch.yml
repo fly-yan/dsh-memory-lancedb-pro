@@ -5,7 +5,7 @@
 # ${ENV_VAR} interpolation.
 - insert:
     - id: dsh-memory-lancedb-pro
-      name: '@local/memory-lancedb-pro'
+      name: 'dsh-memory-lancedb-pro'
       config:
         dbPath: '~/.dsh/memory-lancedb-pro'
         scope: 'global'

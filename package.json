@@ -1,7 +1,6 @@
 {
-  "name": "@local/memory-lancedb-pro",
+  "name": "dsh-memory-lancedb-pro",
   "version": "0.6.0",
-  "private": true,
   "description": "LanceDB-backed long-term memory for DeepSeek Harness: auto-capture, auto-recall, hybrid retrieval, lifecycle decay and memory tools. Ported from OpenClaw memory-lancedb-pro.",
   "type": "module",
   "icon": "./icon.svg",
@@ -52,12 +51,27 @@
   },
   "keywords": [
     "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
     "memory",
     "lancedb",
     "long-term-memory",
+    "embedding",
     "hybrid-retrieval",
     "bm25",
     "ai-memory"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fly-yan/dsh-memory-lancedb-pro.git"
+  },
+  "homepage": "https://github.com/fly-yan/dsh-memory-lancedb-pro#readme",
+  "bugs": {
+    "url": "https://github.com/fly-yan/dsh-memory-lancedb-pro/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  }
 }

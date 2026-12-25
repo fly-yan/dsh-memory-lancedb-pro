@@ -15,6 +15,7 @@
 - `mode: auto` 下，选了需要 Key 的国产预设但没解析到凭据时，**回退本地哈希向量并打印警告**（不再用假 Key 打远端）；`openai-compatible` 仍可强制远端；`ollama`/`xinference` 免 Key 直接远端。
 - `memory_stats` 新增 `embeddingProvider`；设置页 describe 接口新增 `embeddingPresets`，页面 `embedding.provider` 下拉框列出国产预设（含默认模型/维度/Key 变量提示），并新增 `requestDimensions` 字段。
 - 新增 `test/embedding-presets.test.mjs` 6 条（总 86 条）；README 增加国产预设表与示例；docs/DETAIL、ROADMAP 更新。
+- 为发布 npm：包名由 `@local/memory-lancedb-pro` 改为 **`dsh-memory-lancedb-pro`**（去掉 `private`，补充 repository/homepage/bugs/publishConfig），`cordis.patch.yml`、`client.js`（模块 id 与 `plugins.bundle.config` key）、测试与文档同步改名；本地 desktop profile 已按新包名重新 link 安装并确认 `memory_stats` = 0.6.0。
 - 注意：预设里的模型名/维度按截至 2026-12 的公开文档取值（阿里百炼 text-embedding-v4 已核对官方兼容页；智谱 embedding-3 256–2048 维为官方文档）；模型可用性与计费以各控制台为准，可在配置中覆盖 `model`/`dimensions`。
 
 ## 0.5.2 — 修复设置桥鉴权：注入 connection.authentication

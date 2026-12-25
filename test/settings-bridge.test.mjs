@@ -233,10 +233,10 @@ test('routes: guard rejects wrong method, cross-site and mismatched origin; no e
   assert.equal(res.state.status, 409)
 })
 
-test('client module registers the sidebar entry, main page and plugins.bundle.config slot for @local/memory-lancedb-pro', async () => {
+test('client module registers the sidebar entry, main page and plugins.bundle.config slot for dsh-memory-lancedb-pro', async () => {
   const clientPath = fileURLToPath(new URL('../client.js', import.meta.url))
   const source = readFileSync(clientPath, 'utf8')
-  assert.ok(source.includes("id: '@local/memory-lancedb-pro'"))
+  assert.ok(source.includes("id: 'dsh-memory-lancedb-pro'"))
   assert.ok(source.includes("id: 'memory-lancedb-pro'"))
   assert.ok(source.includes('长期记忆'))
 
@@ -249,7 +249,7 @@ test('client module registers the sidebar entry, main page and plugins.bundle.co
   }
   await import(`../client.js?t=${Date.now()}`)
   assert.ok(loaded, 'module loader received the definition')
-  assert.equal(loaded.id, '@local/memory-lancedb-pro')
+  assert.equal(loaded.id, 'dsh-memory-lancedb-pro')
   const fakeReact = {
     createElement: (...args) => ({ type: args[0], props: args[1] || {}, children: args.slice(2) }),
     useState: (v) => [v, () => {}],
@@ -282,7 +282,7 @@ test('client module registers the sidebar entry, main page and plugins.bundle.co
   const reg = registrations.filter((r) => r.register).map((r) => r.register)
   assert.ok(reg.some((r) => r.name === 'sidebar.panellist' && r.id === 'memory-lancedb-pro'))
   assert.ok(reg.some((r) => r.name === 'main' && r.key === 'memory-lancedb-pro'))
-  assert.ok(reg.some((r) => r.name === 'plugins.bundle.config' && r.key === '@local/memory-lancedb-pro'))
+  assert.ok(reg.some((r) => r.name === 'plugins.bundle.config' && r.key === 'dsh-memory-lancedb-pro'))
   const sidebar = reg.find((r) => r.name === 'sidebar.panellist')
   assert.equal(sidebar.label(), '长期记忆')
 

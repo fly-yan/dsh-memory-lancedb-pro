@@ -2,8 +2,9 @@
 
 把 [CortexReach/memory-lancedb-pro](https://github.com/CortexReach/memory-lancedb-pro)（上游是 OpenClaw 插件）迁移到 DeepSeek Harness 的长期记忆插件。
 
-- 包名：`@local/memory-lancedb-pro`，bundle/row id：`dsh-memory-lancedb-pro`
+- 包名：`dsh-memory-lancedb-pro`，bundle/row id：`dsh-memory-lancedb-pro`
 - 本地目录：`F:\dsh\plugins\dsh-memory-lancedb-pro`
+- npm：`npm install dsh-memory-lancedb-pro`（或 `dsh plugin --profile web add dsh-memory-lancedb-pro`；GitHub 源：`dsh plugin --profile web add github:fly-yan/dsh-memory-lancedb-pro`）
 - 数据目录：默认 `~/.dsh/memory-lancedb-pro`（LanceDB `memories.lance` + 写锁文件）
 - 本包直接复用上游的 `MemoryStore`、`Embedder`、`MemoryRetriever`、`SmartExtractor`、`DecayEngine`、`SmartMetadata` 等核心模块（`vendor/upstream/`，见 `THIRD-PARTY.md`）；OpenClaw 宿主层（hooks、CLI、dreaming、canonical corpus、session memory、reflection、Redis 锁、自检/备份服务）不在本次迁移范围。
 
@@ -11,7 +12,7 @@
 
 ```
 DSH Host
-└─ @local/memory-lancedb-pro
+└─ dsh-memory-lancedb-pro
    ├─ index.js            DSH 适配层：apply() 注册 hooks / tools
    ├─ lib/config.js       配置归一化（embedding / llm / retrieval / scope / capture）
    ├─ lib/service.js      MemoryService：store / embedder / retriever / extractor / decay 装配
@@ -87,7 +88,7 @@ DSH Host
 插件自带一个客户端配置页（`client.js`，`dsh.client` 清单）：
 
 - **入口**：左侧全局列表（截图里「插件 / 插件市场 / 上下文洞察 / 免费搜索 / MCP 连接器」这一栏）中新增「**长期记忆**」，位于「免费搜索」之后；点开右侧主面板就是配置页。
-- **原生插件页**：同一配置页也通过 `plugins.bundle.config` 槽位嵌在「插件」页的 `@local/memory-lancedb-pro` 详情里。
+- **原生插件页**：同一配置页也通过 `plugins.bundle.config` 槽位嵌在「插件」页的 `dsh-memory-lancedb-pro` 详情里。
 - **页面内容**：运行状态（embedding 引擎与维度、记忆条数、FTS 可用性、智能提取、`/memory-pro` 是否注册、数据库路径、写入权限、上次召回诊断）+ 分组表单：基础与开关、Embedding、LLM、检索 retrieval、P2 写入治理、P3 高级形态。字段说明与默认值见下方配置章节。
 - **保存**：表单只提交你改动过的字段；Host 端做白名单与类型校验，用 `ctx.configEditor.edit()` 写入 profile patch 里 `dsh-memory-lancedb-pro` 的 config，随后插件自动重载。API Key 不回显（只显示「已配置 / 未配置」，留空表示保持原值）。
 - **安全**：桥接路由只接受 POST，做同源/Origin 校验并叠加 DSH 的 `connection.admit` 准入；页面自身在缺少 `configEditor` 时降级为只读并显示原因。
@@ -102,7 +103,7 @@ DSH Host
 ```yaml
 - insert:
     - id: dsh-memory-lancedb-pro
-      name: '@local/memory-lancedb-pro'
+      name: 'dsh-memory-lancedb-pro'
       config:
         dbPath: '~/.dsh/memory-lancedb-pro'
         scope: 'global'
