@@ -133,6 +133,17 @@
 - **完成情况 / 证据**：`test/settings-bridge.test.mjs` 7 条全过；`cordis_inspect` 客户端 `sidebar.panellist` occupants 中确认 `memory-lancedb-pro` active=true，order=31。**运行中 Host 热重载限制**：`client.js` 已由客户端热更新生效；Host 新桥接代码在现有应用进程里因 ESM 缓存未重新执行（`memory_stats.version` 仍报 0.4.0，subagent 同样），需重启一次 DSH 应用后 bridge 才会生效，随后点「长期记忆」即可。由于桌面 CUA 授权超时未能实际点击页面验证；`index.apply` 的 HTTP 假请求集成测试已覆盖 bridge 行为。重启后若页面提示无法连接 Host，请先确认这一项。
 - **未做**：自定义主题以外皮肤、密钥管理 UI（API Key 写入仍建议走 DSH 凭据 `apiKeyEnv`）、多 profile 切换。
 
+## P5 — 国产 Embedding 预设（0.6.x）✅ 已完成（v0.6.0，2026-12-25）
+
+> 用户要求「优先适配国产的 embedding」：默认提供国产服务商的一行配置。
+
+- [x] `lib/embedding-presets.js`：8 个 OpenAI 兼容预设（`dashscope` / `siliconflow` / `zhipu` / `ark` / `hunyuan` / `modelscope` / `ollama` / `xinference`），国产云按国产优先排序，含默认 baseURL/model/dimensions/apiKeyEnv。
+- [x] `embedding.provider` 选用预设后自动填充缺失字段；显式 `baseURL/model/dimensions/apiKeyEnv/apiKey` 优先；`dashscope`/`zhipu` 自动补 `requestDimensions`。
+- [x] `mode: auto` 下「预设需要 Key 但未解析到」→ 回退本地哈希并警告（不拿假 Key 打远端）；`ollama`/`xinference` 免 Key 远端。
+- [x] 设置页 `embedding.provider` 下拉列出预设（含默认模型/维度/Key 变量），新增 `requestDimensions` 字段；`memory_stats.embeddingProvider`。
+- **验收证据**：`test/embedding-presets.test.mjs` 6 条；总测试 86/86；README「国产 Embedding 预设」表。
+- **注意**：模型名/维度以截至 2026-12-25 的公开文档为准。阿里云百炼官方 OpenAI 兼容页已核对 `text-embedding-v4` 默认 1024 维（可选 2048/1536/1024/768/512/256/128/64），并记下新增的专属域名（`https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`，默认用通用域名即可）；智谱官方 embedding-3 页核对为 256–2048 维（默认 2048，本预设选 1024 并发送 dimensions）；其余模型名/维度来自公开检索与常见配置（Ark 模型需按控制台可用 Model ID/接入点覆盖，ModelScope 换模型需同步改 dimensions）。
+
 ## 明确不做 / 暂缓
 
 - OpenClaw 专属宿主集成（native memory provider runtime、dreaming bridge、protected transcript recall）：与 DSH API 不兼容，除非有明确需求。

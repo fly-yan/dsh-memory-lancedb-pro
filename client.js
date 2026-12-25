@@ -80,13 +80,15 @@ window.__ModuleLoader__.load({
       },
       {
         title: 'Embedding（向量模型）',
-        note: '没有 API Key 时 mode=auto 会自动用内置词法哈希向量（本地、零成本，检索偏 BM25）。',
+        note: '优先选国产服务商预设（provider）：baseURL / model / dimensions / apiKeyEnv 留空即使用预设默认值，也可以逐项覆盖。没有 API Key 时 mode=auto 会自动回退内置词法哈希向量（本地、零成本，检索偏 BM25）。',
         fields: [
+          { key: 'embedding.provider', label: 'embedding.provider（国产服务商预设 / 自定义）', type: 'select', options: ['auto', 'openai-compatible'] },
           { key: 'embedding.mode', label: 'embedding.mode', type: 'select', options: ['auto', 'openai-compatible', 'local'] },
-          { key: 'embedding.baseURL', label: 'baseURL（如 https://api.jina.ai/v1）', type: 'string' },
-          { key: 'embedding.model', label: '模型（如 jina-embeddings-v5-text-small）', type: 'string' },
-          { key: 'embedding.dimensions', label: '维度（可选）', type: 'int' },
-          { key: 'embedding.apiKeyEnv', label: '凭据名 apiKeyEnv（如 JINA_API_KEY）', type: 'string' },
+          { key: 'embedding.baseURL', label: 'baseURL（留空=预设默认；自定义端点时填）', type: 'string' },
+          { key: 'embedding.model', label: '模型（留空=预设默认）', type: 'string' },
+          { key: 'embedding.dimensions', label: '向量维度（留空=预设默认）', type: 'int' },
+          { key: 'embedding.requestDimensions', label: '请求维度 requestDimensions（留空=自动）', type: 'int' },
+          { key: 'embedding.apiKeyEnv', label: '凭据名 apiKeyEnv（留空=预设默认，如 DASHSCOPE_API_KEY）', type: 'string' },
           { key: 'embedding.apiKey', label: 'API Key（明文，可选，留空保持）', type: 'password', secretOf: 'embedding' },
           { key: 'embedding.taskQuery', label: 'taskQuery（可选）', type: 'string' },
           { key: 'embedding.taskPassage', label: 'taskPassage（可选）', type: 'string' },
@@ -302,12 +304,14 @@ window.__ModuleLoader__.load({
           h('span', null, field.label))
       }
       if (field.type === 'select') {
+        const selectOptions = (field.options || []).map((option) =>
+          typeof option === 'string' ? { value: option, label: option } : option)
         return h('div', { className: 'mlp-field' },
           h('label', { className: 'mlp-label' }, field.label),
           h('select', {
-            className: 'mlp-input', value: value ?? field.options[0],
+            className: 'mlp-input', value: value ?? selectOptions[0]?.value,
             onChange: (e) => onChange(e.target.value),
-          }, field.options.map((option) => h('option', { key: option, value: option }, option))))
+          }, selectOptions.map((option) => h('option', { key: option.value, value: option.value }, option.label))))
       }
       if (field.type === 'list') {
         return h('div', { className: 'mlp-field' },
@@ -412,6 +416,18 @@ window.__ModuleLoader__.load({
 
       const status = value?.status || null
       const config = value?.config || {}
+      const providerOptions = [
+        { value: 'auto', label: 'auto（自动：有 Key 走远端，否则本地哈希）' },
+        ...((value?.embeddingPresets || []).map((preset) => ({
+          value: preset.id,
+          label: `${preset.label}（${preset.model}，${preset.dimensions} 维${preset.apiKeyEnv ? `，${preset.apiKeyEnv}` : '，无需 Key'}）`,
+        }))),
+        { value: 'openai-compatible', label: 'openai-compatible（其它 OpenAI 兼容端点，自定义 baseURL/model）' },
+      ]
+      const currentProvider = getPath(form, 'embedding.provider')
+      if (currentProvider && !providerOptions.some((option) => option.value === currentProvider)) {
+        providerOptions.push({ value: currentProvider, label: `${currentProvider}（当前值）` })
+      }
 
       return h('div', { className: 'mlp-root' },
         h('style', null, CSS),
@@ -453,6 +469,7 @@ window.__ModuleLoader__.load({
               section.note ? h('div', { className: 'mlp-note' }, section.note) : null,
               h('div', { className: 'mlp-grid' }, section.fields.map((field) => {
                 const raw = getPath(form, field.key)
+                const actualField = field.key === 'embedding.provider' ? { ...field, options: providerOptions } : field
                 let secretConfigured = false
                 if (field.type === 'password') {
                   if (field.secretOf === 'embedding') secretConfigured = config.embedding?.apiKeySet === true
@@ -460,7 +477,7 @@ window.__ModuleLoader__.load({
                 }
                 return h(Field, {
                   key: field.key,
-                  field,
+                  field: actualField,
                   value: raw,
                   secretConfigured,
                   onChange: (next) => setField(field, next),

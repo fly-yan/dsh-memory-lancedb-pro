@@ -16,7 +16,13 @@
         # 'auto' uses an OpenAI-compatible embedder when apiKey/baseURL is
         # configured; otherwise it falls back to the built-in lexical
         # hash embedder so the plugin works without any API key.
+        # Domestic embedding presets (国产优先): set provider to one of
+        # dashscope | siliconflow | zhipu | ark | hunyuan | modelscope |
+        # ollama | xinference and provide the matching key (apiKeyEnv already
+        # defaults to e.g. DASHSCOPE_API_KEY). Leave baseURL/model/dimensions
+        # blank to use the preset defaults.
         embedding:
+          provider: 'auto'
           mode: 'auto'
         retrieval:
           mode: 'hybrid'

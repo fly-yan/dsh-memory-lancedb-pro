@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 — P5 国产 Embedding 预设（优先适配）
+
+- 新增 `lib/embedding-presets.js`：8 个 OpenAI 兼容的国产服务商预设，按国产优先排序：
+  `dashscope`（阿里云百炼，`text-embedding-v4`，1024 维，base `https://dashscope.aliyuncs.com/compatible-mode/v1`，`DASHSCOPE_API_KEY`）、
+  `siliconflow`（硅基流动，`BAAI/bge-m3`，1024 维，`https://api.siliconflow.cn/v1`，`SILICONFLOW_API_KEY`）、
+  `zhipu`（智谱，`embedding-3`，1024 维，`https://open.bigmodel.cn/api/paas/v4`，`ZHIPU_API_KEY`）、
+  `ark`（火山方舟，`doubao-embedding-large-text-250515`，2048 维，`https://ark.cn-beijing.volces.com/api/v3`，`ARK_API_KEY`）、
+  `hunyuan`（腾讯混元，`hunyuan-embedding`，1024 维，`https://api.hunyuan.cloud.tencent.com/v1`，`HUNYUAN_API_KEY`）、
+  `modelscope`（魔搭，`Qwen/Qwen3-Embedding-8B`，4096 维，`https://api-inference.modelscope.cn/v1`，`MODELSCOPE_API_KEY`）、
+  `ollama`（本地，`bge-m3`，1024 维，`http://127.0.0.1:11434/v1`，免 Key）、
+  `xinference`（本地，`bge-m3`，1024 维，`http://127.0.0.1:9997/v1`，免 Key）。
+- 配置只写 `embedding.provider: 'dashscope'`（或任一 preset）即可：`baseURL`/`model`/`dimensions`/`apiKeyEnv` 自动填充；显式字段始终优先。`dashscope`/`zhipu` 预设会把 `requestDimensions` 自动设为 `dimensions`，让 API 按指定维度输出。默认 `embedding.provider` 改为 `auto`、`embedding.model` 默认为空（由预设决定），无预设时仍回退 `text-embedding-3-small`。
+- `mode: auto` 下，选了需要 Key 的国产预设但没解析到凭据时，**回退本地哈希向量并打印警告**（不再用假 Key 打远端）；`openai-compatible` 仍可强制远端；`ollama`/`xinference` 免 Key 直接远端。
+- `memory_stats` 新增 `embeddingProvider`；设置页 describe 接口新增 `embeddingPresets`，页面 `embedding.provider` 下拉框列出国产预设（含默认模型/维度/Key 变量提示），并新增 `requestDimensions` 字段。
+- 新增 `test/embedding-presets.test.mjs` 6 条（总 86 条）；README 增加国产预设表与示例；docs/DETAIL、ROADMAP 更新。
+- 注意：预设里的模型名/维度按截至 2026-12 的公开文档取值（阿里百炼 text-embedding-v4 已核对官方兼容页；智谱 embedding-3 256–2048 维为官方文档）；模型可用性与计费以各控制台为准，可在配置中覆盖 `model`/`dimensions`。
+
 ## 0.5.2 — 修复设置桥鉴权：注入 connection.authentication
 
 - 实测报错：`host admission check failed: cannot get property "connection.authentication" without inject`。DSH 的 `connection.admit()` 会读取嵌套服务 `connection.authentication`，Cordis 要求解析 `connection` 的那个上下文显式声明该嵌套依赖。

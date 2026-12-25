@@ -158,11 +158,11 @@ DSH Host
 
 | 字段 | 说明 |
 |---|---|
-| `mode` | `auto`（默认）/ `openai-compatible` / `local`。`auto`：配置了 `apiKey`/`apiKeyEnv` 或 `baseURL` 时走 OpenAI 兼容 API，否则用内置词法哈希向量 |
-| `provider` | 仅支持 `openai-compatible` |
-| `apiKey` / `apiKeyEnv` | API Key 或 DSH 凭据名（如 `JINA_API_KEY`，通过 `ctx.credentials.resolve` 解析后再回退 `process.env`）；支持 `${ENV}` |
-| `baseURL` / `model` | OpenAI 兼容端点与模型，默认 `text-embedding-3-small` |
-| `dimensions` / `requestDimensions` | 向量维度 / 请求维度；模型维度无法推断时必须显式给 `dimensions` |
+| `mode` | `auto`（默认）/ `openai-compatible` / `local`。`auto`：解析到 Key，或用通用 provider 并配置了 `baseURL` 时走 OpenAI 兼容 API；若选了国产预设但没解析到 Key，则回退内置词法哈希并打印警告。`openai-compatible` 强制远端；`local` 强制本地哈希 |
+| `provider` | `auto`（默认，通用 OpenAI 兼容）/ `openai-compatible` / 以下国产预设：`dashscope`、`siliconflow`、`zhipu`、`ark`、`hunyuan`、`modelscope`、`ollama`、`xinference`。预设自动补 `baseURL`/`model`/`dimensions`/`apiKeyEnv`/`requestDimensions`，**显式写的字段优先** |
+| `apiKey` / `apiKeyEnv` | API Key 或 DSH 凭据名；通过 `ctx.credentials.resolve` 解析后再回退 `process.env`；支持 `${ENV}`。留空时用预设的默认环境变量名（如 `DASHSCOPE_API_KEY`） |
+| `baseURL` / `model` | 留空时：有预设用预设默认；无预设用 `text-embedding-3-small`。自定义端点时填写 |
+| `dimensions` / `requestDimensions` | 留空时用预设默认维度；`dashscope`/`zhipu` 预设会自动把 `requestDimensions` 设为 `dimensions`（其 API 支持自定义输出维度）。无预设且模型维度无法推断时必须显式给 `dimensions` |
 | `taskQuery` / `taskPassage` | 任务感知 embedding（Jina v5 等） |
 | `normalized` | 透传 normalized |
 | `maxInputChars` | 单输入最大字符 |
@@ -171,6 +171,33 @@ DSH Host
 | `clientTimeoutMs` | embedding 请求超时（默认 30000） |
 
 > **关于 `local` 哈希向量**：它是把英文 token / 中文单字与二元组哈希到 512 维的确定性向量，只能反映表面词面重合，**不是语义向量**。启用它时检索会自动偏向 BM25（`vectorWeight 0.3 / bm25Weight 0.7`、`rerank lightweight`、`minScore/hardMinScore 0.15`），适合无 Key 的零成本起步；要获得上游宣传的语义混合召回，请配置真正的 OpenAI 兼容 embedding 服务。`local` 模式下直接写入的记忆文本就是 `l0_abstract`。
+
+#### 国产 Embedding 预设（0.6.0 新增，优先适配）
+
+只需指定 `provider` 并让对应凭据可用（DSH 凭据或环境变量），`baseURL`/`model`/`dimensions`/`apiKeyEnv` 全部自动填充：
+
+```yaml
+embedding:
+  provider: 'dashscope'    # 阿里云百炼
+  # mode 默认 auto；解析到 DASHSCOPE_API_KEY 即走远端，否则回退本地哈希
+```
+
+| `provider` | 服务商 | 默认 baseURL | 默认模型 | 维度 | 默认 Key 变量 |
+|---|---|---|---|---|---|
+| `dashscope` | 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `text-embedding-v4` | 1024（可设 2048/1536/1024/768/512/256/128/64） | `DASHSCOPE_API_KEY` |
+| `siliconflow` | 硅基流动 | `https://api.siliconflow.cn/v1` | `BAAI/bge-m3` | 1024 | `SILICONFLOW_API_KEY` |
+| `zhipu` | 智谱 BigModel | `https://open.bigmodel.cn/api/paas/v4` | `embedding-3` | 1024（API 支持 256–2048） | `ZHIPU_API_KEY` |
+| `ark` | 火山方舟 | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-embedding-large-text-250515` | 2048 | `ARK_API_KEY` |
+| `hunyuan` | 腾讯混元 | `https://api.hunyuan.cloud.tencent.com/v1` | `hunyuan-embedding` | 1024 | `HUNYUAN_API_KEY` |
+| `modelscope` | 魔搭 ModelScope | `https://api-inference.modelscope.cn/v1` | `Qwen/Qwen3-Embedding-8B` | 4096 | `MODELSCOPE_API_KEY` |
+| `ollama` | 本地 Ollama | `http://127.0.0.1:11434/v1` | `bge-m3` | 1024 | 无需 Key |
+| `xinference` | 本地 Xinference | `http://127.0.0.1:9997/v1` | `bge-m3` | 1024 | 无需 Key |
+
+说明：
+- 模型名、可用区域与计费以各厂商控制台为准（截至 2026-12 的公开文档/通用默认）。换模型/维度时显式写 `model` / `dimensions` 覆盖即可；如魔搭换 `BAAI/bge-m3` 要同时把 `dimensions` 改 1024。
+- 火山方舟的 `model` 可填 Model ID 或推理接入点 ID（`ep-...`）；若该模型在你的账号不可用，请以控制台可用模型为准并覆盖 `model`/`dimensions`。
+- 阿里云百炼专属域名 `https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1` 也可用，覆盖 `baseURL` 即可。
+- 切换 embedding 模型或维度后旧库向量不兼容：请把 `dbPath` 指到新目录，用 `/memory-pro reembed --source-db <旧库>` 迁移，或直接新建库重来。
 
 ### llm
 
@@ -225,7 +252,7 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 
 | 验证 | 结果 |
 |---|---|
-| 单测 + 集成测试（`npm test`，80 条） | 80/80 通过 |
+| 单测 + 集成测试（`npm test`，86 条） | 86/86 通过 |
 | P0-1 tier 晋升/降级（真实 LanceDB + 真实 decay/TierManager） | 通过（`test/service.test.mjs` 的 P0-* 用例） |
 | P0-2 连续同 query 重复召回抑制 / 新 query 不抑制 | 通过（`test/recall-policy.test.mjs`、`test/plugin-hooks.test.mjs`） |
 | P0-3 memory_recall 输出 diagnostics、memory_stats.lastRecall | 通过（`test/service.test.mjs`） |
@@ -242,6 +269,7 @@ npm install --omit=dev --cache F:\dsh\tmp\npm-cache --registry https://registry.
 | P3-3 reflection 切片落库 / `self_improvement_log → review → extract_skill` | 通过（`test/p3.test.mjs`） |
 | P3-4 dreaming light phase 归档重复记忆 / disabled 报错 | 通过（`test/p3.test.mjs`） |
 | P4 配置 UI：patch 校验/合并/脱敏、describe/save 路由、鉴权拒绝、只读降级、client 槽位注册、`index.apply` 注册 webServer 路由 | 通过（`test/settings-bridge.test.mjs`） |
+| P5 国产 Embedding 预设：8 个 preset 结构、`applyEmbeddingPreset` 填充/覆盖/requestDimensions、dashscope 无 Key 回退本地哈希、ollama 免 Key 远端、config provider 校验 | 通过（`test/embedding-presets.test.mjs`） |
 | 真实 LanceDB 存储 → 检索 → 更新 → 删除 | 通过（`test/service.test.mjs`） |
 | hook 注册 / 自动召回注入 / 自动捕获 / 卸载清理 | 通过（`test/plugin-hooks.test.mjs`） |
 | 运行中插件 `memory_stats` | `dbPath=C:\Users\Admin\.dsh\memory-lancedb-pro`、dim=512、FTS available、smartExtraction=true |
@@ -275,7 +303,7 @@ P2 写入治理（噪声原型库、准入控制、回声防护）→ P3 高级�
 
 ```powershell
 cd F:\dsh\plugins\dsh-memory-lancedb-pro
-npm test          # 80 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance / governance / p3 / settings-bridge
+npm test          # 86 条：args / config / conversation / dsh-llm / local-embedder / recall-policy / service / plugin-hooks / maintenance / governance / p3 / settings-bridge / embedding-presets
 ```
 
 测试全部使用真实 LanceDB 临时目录（`os.tmpdir()`），LLM 走注入的 stub；`test/plugin-hooks.test.mjs` 用假 ctx 验证 hook 注册与卸载。`node --test` 在本机沙箱里无法 spawn 子进程，因此脚本使用 `--test-isolation=none`。

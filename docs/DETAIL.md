@@ -27,6 +27,8 @@
 
 要获得语义向量召回，请在插件配置中设置 OpenAI 兼容 embedding 服务，例如：
 
+国产服务商已做预设（优先适配）：把 `embedding.provider` 设为 `dashscope`（阿里云百炼 `text-embedding-v4`，1024 维）、`siliconflow`（硅基流动 `BAAI/bge-m3`，1024 维）、`zhipu`（智谱 `embedding-3`，1024 维）、`ark`（火山方舟，2048 维）、`hunyuan`（腾讯混元，1024 维）、`modelscope`（魔搭 Qwen3-Embedding-8B，4096 维），或本地 `ollama` / `xinference`（bge-m3，无需 Key），`baseURL`/`model`/`dimensions`/`apiKeyEnv` 都会自动填好；显式字段优先。没有 Key 时自动回退内置词法哈希向量。完整预设表与地址见包内 README「国产 Embedding 预设」。
+
 ```yaml
 embedding:
   mode: 'openai-compatible'
