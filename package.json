@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory-lancedb-pro",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "LanceDB-backed long-term memory for DeepSeek Harness: auto-capture, auto-recall, hybrid retrieval, lifecycle decay and memory tools. Ported from OpenClaw memory-lancedb-pro.",
   "type": "module",
   "icon": "./icon.svg",

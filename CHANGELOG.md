@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — TypeScript 迁移
+## 0.7.0 — TypeScript 迁移
 
 - Host 适配层、工具与设置桥迁至 `src/index.ts`、`src/config/schema.ts` 与 `src/lib/*.ts`，客户端迁至 `src/client.tsx`；`tsc` 输出 Host 构建产物，`esbuild` 将客户端打包为 `dist/client.js`。
 - `package.json` 入口改为 `dist/index.js`：`main`、`exports.types`、`exports["."]` 与 `./client` 均指向构建产物。源码、测试与构建产物已分离，`dist/` 不纳入版本控制。
