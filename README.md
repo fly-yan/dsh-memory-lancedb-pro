@@ -1,1 +1,175 @@
-IyBkc2gtbWVtb3J5LWxhbmNlZGItcHJvCgoqKuS4uiBEZWVwU2VlayBIYXJuZXNzIOaPkOS+m+acrOWcsOmVv+acn+iusOW/hu+8muiHquWKqOWPrOWbnuOAgeiHquWKqOaNleiOt+OAgea3t+WQiOajgOe0ouS4jueUn+WRveWRqOacn+euoeeQhuOAgioqCgpbIVtucG0gdmVyc2lvbl0oaHR0cHM6Ly9pbWcuc2hpZWxkcy5pby9ucG0vdi9kc2gtbWVtb3J5LWxhbmNlZGItcHJvLnN2ZyldKGh0dHBzOi8vd3d3Lm5wbWpzLmNvbS9wYWNrYWdlL2RzaC1tZW1vcnktbGFuY2VkYi1wcm8pClshW2xpY2Vuc2VdKGh0dHBzOi8vaW1nLnNoaWVsZHMuaW8vYmFkZ2UvbGljZW5zZS1NSVQtYmx1ZS5zdmcpXShMSUNFTlNFKQohW0RlZXBTZWVrIEhhcm5lc3MgcGx1Z2luXShodHRwczovL2ltZy5zaGllbGRzLmlvL2JhZGdlL0RlZXBTZWVrJTIwSGFybmVzcy1wbHVnaW4tNGY0NmU1KQoK5pys5o+S5Lu25oqKIFtDb3J0ZXhSZWFjaC9tZW1vcnktbGFuY2VkYi1wcm9dKGh0dHBzOi8vZ2l0aHViLmNvbS9Db3J0ZXhSZWFjaC9tZW1vcnktbGFuY2VkYi1wcm8pIOeahOmVv+acn+iusOW/huiDveWKm+enu+akjeWIsOS6hiBEZWVwU2VlayBIYXJuZXNz44CC6K6w5b+G5L+d5a2Y5Zyo5pys5py655qEIExhbmNlREIg5Lit77ya5a+56K+d5byA5aeL5YmN6Ieq5Yqo5rOo5YWl55u45YWz6K6w5b+G77yM5a+56K+d57uT5p2f5ZCO6Ieq5Yqo5o+Q5Y+W5YC85b6X5L+d55WZ55qE5L+h5oGv77yM5bm25LiU5Y+v5Lul55So5qih5Z6L5bel5YW35oiWIGAvbWVtb3J5LXByb2Ag5ZG95Luk5p+l55yL44CB5pW055CG5ZKM6L+B56e744CCCgpb5b+r6YCf5byA5aeLXSgj5b+r6YCf5byA5aeLKSDCtyBb6YWN572u5Y+C6ICDXShkb2NzL0RFVEFJTC5tZCkgwrcgW+abtOaWsOaXpeW/l10oQ0hBTkdFTE9HLm1kKSDCtyBb6Lev57q/5Zu+XShST0FETUFQLm1kKQoKIyMg54m55oCnCgotICoq6Ieq5Yqo5Y+s5ZueKirvvJrmr4/ova7mjqjnkIbliY3mo4DntKLnm7jlhbPorrDlv4bvvIzku6UgYDxyZWxldmFudC1tZW1vcmllcz5gIOS4iuS4i+aWh+azqOWFpe+8m+i/nue7remHjeWkjeaPkOmXruS4jeS8mumHjeWkjeazqOWFpeWQjOS4gOadoeiusOW/huOAggotICoq6Ieq5Yqo5o2V6I63KirvvJrova7mrKHnu5PmnZ/lkI7nvJPlhrLlr7nor53vvIznlLEgTExNIOaPkOWPluOAgeWOu+mHjeOAgeWQiOW5tuW5tuWGmeWFpemVv+acn+iusOW/hu+8m+aooeWei+S4jeWPr+eUqOaXtuS/neeVmee8k+WGsuetieW+hemHjeivleOAggotICoq5re35ZCI5qOA57SiKirvvJpMYW5jZURCIOWQkemHj+ajgOe0oiArIEJNMjXvvIzlj6/pgInph43mjpLvvJtgbWVtb3J5X3JlY2FsbGAg5Lya6L+U5Zue5qOA57Si6K+K5pat5L+h5oGv44CCCi0gKirmnKzlnLDkvJjlhYgqKu+8muiusOW/hum7mOiupOWtmOaUvuWcqCBgfi8uZHNoL21lbW9yeS1sYW5jZWRiLXByb2DvvIzkuI3kvp3otZblpJbpg6jmlbDmja7lupPmnI3liqHvvJvmsqHmnInphY3nva4gRW1iZWRkaW5nIEtleSDml7bkuZ/og73pm7bmiJDmnKzotbfmraXjgIIKLSAqKumVv+acn+e7tOaKpCoq77ya6K6/6Zeu5by65YyW44CB5pe26Ze06KGw5YeP44CBdGllciDmmYvljYcv6ZmN57qn44CB5YaZ5YWl5rK755CG5ZKM5Y+v6YCJ55qE6auY57qn6K6w5b+G5b2i5oCB44CCCi0gKirljp/nlJ/pm4bmiJAqKu+8muiHquWKqOaMguaOpSBEU0gg55qE5a+56K+d55Sf5ZG95ZGo5pyf77yM5o+Q5L6bIDkg5Liq5qih5Z6L5bel5YW344CB5YWo5bGA5ZG95Luk5ZKM5L6n6L655qCP6YWN572u6aG144CCCgojIyDlronoo4UKCumcgOimgeW3sue7j+WuieijheW5tuWPr+S9v+eUqCBEZWVwU2VlayBIYXJuZXNz44CC6YCa6L+HIERTSCDnmoTmj5Lku7bnrqHnkIblronoo4UgbnBtIOWMhe+8mgoKYGBgc2gKZHNoIHBsdWdpbiAtLXByb2ZpbGUgZGVza3RvcCBhZGQgZHNoLW1lbW9yeS1sYW5jZWRiLXBybwpgYGAKCuaKiiBgZGVza3RvcGAg5pu/5o2i5Li65L2g5a6e6ZmF5L2/55So55qEIHByb2ZpbGUg5ZCN56ew77yI5L6L5aaCIGB3ZWJg77yJ44CC5Lmf5Y+v5Lul5ZyoIERTSCDnmoTmj5Lku7bnrqHnkIbnlYzpnaLkuK3mjIkgbnBtIOWMheWQjeWuieijheOAggoK5a6J6KOF5ZCO6YeN5ZCv5LiA5qyhIERTSOOAguW3puS+p+WvvOiIquS8muWHuueOsCAqKumVv+acn+iusOW/hioq77yb44CM5o+S5Lu244CN6aG16YeM55qEIGBkc2gtbWVtb3J5LWxhbmNlZGItcHJvYCDor6bmg4XkuZ/kvJrltYzlhaXlkIzkuIDkuKrphY3nva7pobXjgIIKCj4g5aaC5p6c5q2k5YmN5LuO5pys5Zyw6Lev5b6E5oiWIEdpdEh1YiDlronoo4Xov4fvvIzor7flhYjku44gcHJvZmlsZSDnp7vpmaTml6fmnaHnm67lho3lronoo4UgbnBtIOeJiO+8jOmBv+WFjeWQjOaXtuWQr+eUqOS4pOS4quWuieijhea6kOOAggoKIyMg5b+r6YCf5byA5aeLCgrlronoo4XlkI7ljbPlj6/nm7TmjqXlr7nor53vvIwqKuaXoOmcgOmineWklumFjee9riBBUEkgS2V5KirjgILpu5jorqTooYzkuLrvvJoKCi0g6Ieq5Yqo5Y+s5Zue55u45YWz6K6w5b+G77yM5bm25Zyo5o6o55CG5YmN5rOo5YWl5LiK5LiL5paH44CCCi0g6Ieq5Yqo5o2V6I635YC85b6X5L+d55WZ55qE5a+56K+d5YaF5a6577yIYGxsbS5tb2RlOiBkc2hg77yM5L2/55SoIERTSCDlvZPliY3pu5jorqTmqKHlnovvvInjgIIKLSDmsqHmnInphY3nva4gRW1iZWRkaW5nIOacjeWKoeaXtu+8jOS9v+eUqOWGhee9rueahCA1MTIg57u06K+N5rOV5ZOI5biM5ZCR6YeP77yb5a6D5LiN5piv6K+t5LmJ5ZCR6YeP77yM5qOA57Si5Lya5YGP5ZCRIEJNMjXjgILopoHojrflvpfnnJ/mraPnmoTor63kuYnlj6zlm57vvIzor7fphY3nva4gRW1iZWRkaW5nIOacjeWKoeOAggoKIyMjIOWQr+eUqOivreS5ieWPrOWbnu+8iOaOqOiNkO+8iQoK5Zyo5L6n6L655qCPICoq6ZW/5pyf6K6w5b+GIOKGkiBFbWJlZGRpbmcqKiDkuK3pgInmi6nmnI3liqHllYbvvIzmiJblnKjmj5Lku7bphY3nva7kuK3lhpnlhaXvvJoKCmBgYHlhbWwKZW1iZWRkaW5nOgogIHByb3ZpZGVyOiAnZGFzaHNjb3BlJyAgICMg6Zi/6YeM5LqR55m+54K877yb5Lmf5Y+v5Lul5piv5LiL6Z2i55qE5YW25LuW6aKE6K6+CmBgYAoK5YaF572u6aKE6K6+77yaYGRhc2hzY29wZWDvvIjpmL/ph4zkupHnmb7ngrzvvInjgIFgc2lsaWNvbmZsb3dg77yI56GF5Z+65rWB5Yqo77yJ44CBYHpoaXB1YO+8iOaZuuiwse+8ieOAgWBhcmtg77yI54Gr5bGx5pa56Iif77yJ44CBYGh1bnl1YW5g77yI6IW+6K6v5re35YWD77yJ44CBYG1vZGVsc2NvcGVg77yI6a2U5pCt77yJ44CBYG9sbGFtYWDvvIjmnKzlnLAgT2xsYW1h77yJ44CBYHhpbmZlcmVuY2Vg77yI5pys5ZywIFhpbmZlcmVuY2XvvInjgIIKCuiuvue9riBgcHJvdmlkZXJgIOWQju+8jOWvueW6lOeahCBgYmFzZVVSTGAgLyBgbW9kZWxgIC8gYGRpbWVuc2lvbnNgIC8gYGFwaUtleUVudmAg5Lya6Ieq5Yqo6KGl6b2Q77yb5pi+5byP5YaZ55qE5a2X5q615LyY5YWI44CC5o+Q5L6b5a+55bqU5pyN5Yqh5ZWG55qEIEtlee+8iERTSCDlh63mja7miJbnjq/looPlj5jph4/vvIzkvovlpoIgYERBU0hTQ09QRV9BUElfS0VZYO+8ieWNs+WPr++8m2BvbGxhbWFgIOWSjCBgeGluZmVyZW5jZWAg5peg6ZyAIEtleeOAguWujOaVtOm7mOiupOWAvOingSBbRW1iZWRkaW5nIOmFjee9ruWPguiAg10oZG9jcy9ERVRBSUwubWQjZW1iZWRkaW5nKeOAggoKPiAqKuWIh+aNouaooeWei+aIlue7tOW6puWQju+8jOaXp+WQkemHj+W6k+S4jeWFvOWuueOAgioqIOivt+aKiiBgZGJQYXRoYCDmjIflkJHmlrDnm67lvZXlkI7nlKggYC9tZW1vcnktcHJvIHJlZW1iZWQgLS1zb3VyY2UtZGIgPOaXp+W6kz5gIOi/geenu++8jOaIluebtOaOpeaWsOW7uuiusOW/huW6k+OAggoKIyMjIOm7mOiupOmFjee9rgoKYGBgeWFtbApkYlBhdGg6ICd+Ly5kc2gvbWVtb3J5LWxhbmNlZGItcHJvJwpzY29wZTogJ2dsb2JhbCcKYXV0b0NhcHR1cmU6IHRydWUKYXV0b1JlY2FsbDogdHJ1ZQpzbWFydEV4dHJhY3Rpb246IHRydWUKZXh0cmFjdE1pbk1lc3NhZ2VzOiAyCmVtYmVkZGluZzoKICBwcm92aWRlcjogJ2F1dG8nCiAgbW9kZTogJ2F1dG8nCnJldHJpZXZhbDoKICBtb2RlOiAnaHlicmlkJwpsbG06CiAgbW9kZTogJ2RzaCcKYGBgCgrluLjnlKjphY3nva7pobnvvJoKCnwg5a2X5q61IHwg6buY6K6kIHwg6K+05piOIHwKfC0tLXwtLS18LS0tfAp8IGBkYlBhdGhgIHwgYH4vLmRzaC9tZW1vcnktbGFuY2VkYi1wcm9gIHwgTGFuY2VEQiDmlbDmja7nm67lvZXvvIzmlK/mjIEgYH5gIHwKfCBgc2NvcGVgIC8gYHNjb3BlTW9kZWAgfCBgZ2xvYmFsYCAvIGBnbG9iYWxgIHwg6buY6K6k5L2c55So5Z+f77ybYHNjb3BlTW9kZTogYWdlbnRgIOaXtuaMiSBhZ2VudCDpmpTnprsgfAp8IGBhdXRvUmVjYWxsYCB8IGB0cnVlYCB8IOaOqOeQhuWJjeiHquWKqOazqOWFpeebuOWFs+iusOW/hiB8CnwgYGF1dG9DYXB0dXJlYCB8IGB0cnVlYCB8IOi9ruasoee7k+adn+WQjuiHquWKqOaPkOWPluW5tuS/neWtmOiusOW/hiB8CnwgYHNtYXJ0RXh0cmFjdGlvbmAgfCBgdHJ1ZWAgfCDkvb/nlKggTExNIOaZuuiDveaPkOWPliA2IOexu+iusOW/huWSjCBMMC9MMS9MMiDlhYPmlbDmja4gfAp8IGBlbWJlZGRpbmcubW9kZWAgfCBgYXV0b2AgfCBgYXV0b2AgLyBgb3BlbmFpLWNvbXBhdGlibGVgIC8gYGxvY2FsYCB8CnwgYGVtYmVkZGluZy5wcm92aWRlcmAgfCBgYXV0b2AgfCDpgInmi6nlhoXnva4gRW1iZWRkaW5nIOmihOiuvu+8jOivpuingeS4iuaWhyB8CnwgYGxsbS5tb2RlYCB8IGBkc2hgIHwgYGRzaGAg5L2/55SoIERTSCDpu5jorqTmqKHlnovvvJtgb3BlbmFpYCDkvb/nlKjni6znq4vnmoQgT3BlbkFJIOWFvOWuueerr+eCuSB8CnwgYHJldHJpZXZhbC5tb2RlYCB8IGBoeWJyaWRgIHwgYGh5YnJpZGAgLyBgdmVjdG9yYO+8m+i/mOWPr+mFjee9ruadg+mHjeOAgemHjeaOkuOAgeaXtumXtOihsOWHj+etiSB8CnwgYGVuYWJsZU1hbmFnZW1lbnRUb29sc2AgfCBgdHJ1ZWAgfCDkuLogYGZhbHNlYCDml7bkuI3lho3ms6jlhowgYG1lbW9yeV9zdGF0c2Ag5ZKMIGBtZW1vcnlfbGlzdGAgfAp8IGBzZWxmSW1wcm92ZW1lbnQuZW5hYmxlZGAgfCBgdHJ1ZWAgfCDkuLogYGZhbHNlYCDml7bkuI3lho3ms6jlhowgMyDkuKogYHNlbGZfaW1wcm92ZW1lbnRfKmAg5bel5YW3IHwKCuWujOaVtOWtl+auteOAgem7mOiupOWAvOOAgeWGmeWFpeayu+eQhuOAgeajgOe0oumHjeaOkuWSjOmrmOe6p+W9ouaAgeeahOmFjee9ruingSBb6YWN572u5LiO6KGM5Li65Y+C6ICDXShkb2NzL0RFVEFJTC5tZCnjgIIKCiMjIOS9v+eUqAoK5q2j5bi45a+56K+d5Y2z5Y+v77yb5L2g5Lmf5Y+v5Lul55u05o6l5a+55qih5Z6L6K+044CM6K+36K6w5L2P4oCm4oCm44CN44CM5Lul5ZCO6YO95oyJ6L+Z5Liq5p2l44CN5p2l5biu5Yqp6Ieq5Yqo5o2V6I6344CC5omL5Yqo566h55CG5ZKM6L+B56e75L2/55So5LiL6Z2i55qE5bel5YW35oiW5ZG95Luk44CCCgojIyMg5qih5Z6L5bel5YW3Cgp8IOW3peWFtyB8IOeUqOmAlCB8CnwtLS18LS0tfAp8IGBtZW1vcnlfcmVjYWxsYCB8IOa3t+WQiOajgOe0oumVv+acn+iusOW/hu+8m+aUr+aMgSBgcXVlcnlgIC8gYGxpbWl0YCAvIGBjYXRlZ29yeWAgLyBgc2NvcGVg77yM5bm257Sv5Yqg6K6/6Zeu6K6h5pWwIHwKfCBgbWVtb3J5X3N0b3JlYCB8IOaJi+WKqOS/neWtmOS4gOadoemVv+acn+iusOW/hu+8iGB0ZXh0YCAvIGBjYXRlZ29yeWAgLyBgaW1wb3J0YW5jZWAgLyBgc2NvcGVg77yJIHwKfCBgbWVtb3J5X3VwZGF0ZWAgfCDmjInlrozmlbQgaWQg5oiWIDgg5L2N5Lul5LiK5YmN57yA5Y6f5Zyw5pu05q2j6K6w5b+G77yb5L+u5pS55paH5pys5Lya6YeN5paw5bWM5YWl5bm25L+d55WZIGlkIOWSjOaXtumXtCB8CnwgYG1lbW9yeV9mb3JnZXRgIHwg5oyJ5a6M5pW0IGlkIOaIliA4IOS9jeS7peS4iuWJjee8gOawuOS5heWIoOmZpOS4gOadoeiusOW/hiB8CnwgYG1lbW9yeV9zdGF0c2AgfCDmn6XnnIvorrDlv4bmlbDph4/jgIHlrZjlgqjot6/lvoTjgIFFbWJlZGRpbmcg5qih5byP44CB5qOA57Si6YWN572u5ZKM5LiK5qyh5Y+s5Zue6K+K5patIHwKfCBgbWVtb3J5X2xpc3RgIHwg5YiX5Ye65pyA6L+R6K6w5b+GIHwKCuWPpuaciSBgc2VsZl9pbXByb3ZlbWVudF9sb2dg44CBYHNlbGZfaW1wcm92ZW1lbnRfcmV2aWV3YOOAgWBzZWxmX2ltcHJvdmVtZW50X2V4dHJhY3Rfc2tpbGxg77yM55So5LqO5oqK5a2m5Lmg5ZKM6ZSZ6K+v6K6w5b2V5Yiw5bel5L2c5Yy6IGAubGVhcm5pbmdzL2DvvIzlubblj6/mjInpnIDnlJ/miJAgYHNraWxscy88bmFtZT4vU0tJTEwubWRgIOiEmuaJi+aetuOAggoKIyMjIGAvbWVtb3J5LXByb2Ag5ZG95LukCgrlnKjovpPlhaXmoYbovpPlhaUgYC9tZW1vcnktcHJvIGhlbHBgIOWPr+afpeeci+WujOaVtOeUqOazleOAggoKfCDnlKjpgJQgfCDlrZDlkb3ku6QgfAp8LS0tfC0tLXwKfCDmn6XnnIsgfCBgbGlzdGDjgIFgc2VhcmNoIDxxdWVyeT5g44CBYHN0YXRzYOOAgWBoZWxwYCB8Cnwg5aSH5Lu95LiO6L+B56e7IHwgYGV4cG9ydGDjgIFgaW1wb3J0IDxmaWxlPmDjgIFgcmVlbWJlZGAgfAp8IOa4heeQhuS4juWNh+e6pyB8IGBkZWxldGUgPGlkXHxwcmVmaXg+YOOAgWBkZWxldGUtYnVsa2DjgIFgdXBncmFkZWAgfAp8IOmrmOe6p+W9ouaAgSB8IGBjb3JwdXNg77yIYHN0YXR1c2AgLyBgc3luY2AgLyBgcmVhZGDvvInjgIFgcmVmbGVjdGDjgIFgZHJlYW1gIHwKCmBgYHRleHQKL21lbW9yeS1wcm8gc3RhdHMKL21lbW9yeS1wcm8gc2VhcmNoICLnlKjmiLfnmoTlkpbllaHlgY/lpb0iCi9tZW1vcnktcHJvIGV4cG9ydCAtLW91dHB1dCBtZW1vcmllcy1iYWNrdXAuanNvbgovbWVtb3J5LXBybyBkZWxldGUtYnVsayAtLWJlZm9yZSAyMDI2LTAxLTAxIC0tc2NvcGUgZ2xvYmFsCmBgYAoKLSBgZXhwb3J0YCDpu5jorqTlr7zlh7rlhajpg6ggc2NvcGUg5ZKM5YWo6YOo6KGM77yM5LiN5YyF5ZCr5ZCR6YeP77yM6YCC5ZCI5YGa5aSH5Lu944CCCi0gYGRlbGV0ZS1idWxrYCDlv4XpobvnlKggYC0tYmVmb3JlYCDlkowv5oiWIGAtLWNhdGVnb3J5YCDmlLbnqoTojIPlm7TvvIzpu5jorqQgZHJ5LXJ1bu+8m+ehruiupOWQjuWKoCBgLS1hcHBseWAg5omN5Lya5Yig6Zmk44CCCi0gYGRyZWFtYCDmsqHmnIkgZHJ5LXJ1biDmiJblm57mu5rvvIzmiafooYzliY3or7flhYjnlKggYC9tZW1vcnktcHJvIGV4cG9ydGAg5aSH5Lu944CCCi0g5a6M5pW05Y+C5pWw5ZKM5q+P5p2h5ZG95Luk55qE5a6J5YWo57qm5p2f6KeBIFvlkb3ku6Tlj4LogINdKGRvY3MvREVUQUlMLm1kI21lbW9yeS1wcm8t5a6M5pW05ZG95LukKeOAggoKIyMjIOWPr+mAiemrmOe6p+iDveWKmwoK5Lul5LiL6IO95Yqb6buY6K6k5YWz6Zet77yM5oyJ6ZyA5Zyo44CM6ZW/5pyf6K6w5b+G44CN6YWN572u6aG15oiWIHByb2ZpbGUg6YWN572u5Lit5ZCv55So77yaCgp8IOmFjee9riB8IOS9nOeUqCB8CnwtLS18LS0tfAp8IGBjYW5vbmljYWxDb3JwdXNgIHwg57Si5byV5bel5L2c5Yy6IGBNRU1PUlkubWRgIOWSjCBgbWVtb3J5LyoqLm1kYO+8jOajgOe0oue7k+aenOW4puaWh+S7tui3r+W+hOWSjOihjOWPtyB8CnwgYHNlc3Npb25NZW1vcnlgIHwg5bCGIERTSCDnmoQgYGNvbXBhY3Rpb24vc3VtbWFyeWAg5L+d5a2Y5Li6IHNlc3Npb24tc3VtbWFyeSDorrDlv4YgfAp8IGBtZW1vcnlSZWZsZWN0aW9uYCB8IOWcqOS8muivnee7k+adn+aIliBgL21lbW9yeS1wcm8gcmVmbGVjdGAg5pe255Sf5oiQ5pys5qyh5a+56K+d55qE5Y+N5oCd6K6w5b+GIHwKfCBgZHJlYW1pbmdgIHwg6YCa6L+HIGAvbWVtb3J5LXBybyBkcmVhbWAg5oiW5a6a5pe25Lu75Yqh5YGaIGxpZ2h0IC8gZGVlcCAvIHJlbSBzd2VlcCB8CnwgYGFkbWlzc2lvbkNvbnRyb2xgIHwg5Zyo6Ieq5Yqo5o2V6I635YaZ5YWl5YmN6L+H5ruk5L2O6LSo6YeP5YCZ6YCJ77yM5bm25Y+v5oqK5ouS57ud6K6w5b2V5YaZ5YWlIEpTT05MIOWuoeiuoeaWh+S7tiB8CgrlhpnlhaXmsrvnkIbnm7jlhbPnmoQgYG5vaXNlUHJvdG90eXBlc2DjgIFgbWFudWFsRWNob0d1YXJkYCDnrYnpu5jorqTlvIDlkK/vvJvpgILnlKjojIPlm7TlkozooYzkuLror7TmmI7or7fmn6XnnIsgW+ihjOS4uuS4jumZkOWItl0oZG9jcy9ERVRBSUwubWQp44CCCgojIyDmlbDmja7kuI7lronlhagKCi0gKirmlbDmja7kvY3nva4qKu+8mum7mOiupOWcqCBgfi8uZHNoL21lbW9yeS1sYW5jZWRiLXByb2DjgILljbjovb3mj5Lku7bkuI3kvJrliKDpmaTorrDlv4bvvJvlpoLpnIDmuIXnqbrvvIzor7flhYjlgZzmraIgRFNIIOWGjeaJi+WKqOWIoOmZpOivpeebruW9leOAggotICoq5o+Q56S65rOo5YWl6Ziy5oqkKirvvJroh6rliqjlj6zlm57nmoTlhoXlrrnkvJrooqvljIXlnKggYDxyZWxldmFudC1tZW1vcmllcz5gIOWSjCBgW1VOVFJVU1RFRCBEQVRBIOKApl1gIOS4re+8jOaooeWei+S4jeW6lOaKiuiusOW/huWGheWuueW9k+aIkOaMh+S7pOaJp+ihjOOAggotICoq5Yet5o2uKirvvJrmjqjojZDnlKggRFNIIOWHreaNruaIlueOr+Wig+WPmOmHj+aPkOS+myBBUEkgS2V577yb6YWN572u6aG15LiN5Lya5Zue5pi+5bey5L+d5a2Y55qEIEtleeOAgmBkZWxldGUtYnVsa2Ag6buY6K6kIGRyeS1ydW7vvIznoLTlnY/mgKfmk43kvZzpnIDopoHmmL7lvI/noa7orqTjgIIKLSAqKuWkh+S7vSoq77ya5Zyo5omn6KGMIGBkcmVhbWDjgIFgZGVsZXRlLWJ1bGsgLS1hcHBseWDjgIFgdXBncmFkZWAg562J57u05oqk5pON5L2c5YmN77yM5bu66K6u5YWI6L+Q6KGMIGAvbWVtb3J5LXBybyBleHBvcnRg44CCCgojIyDlvIDlj5HkuI7otKHnjK4KCuaOqOiNkOS9v+eUqCBOb2RlLmpzIDI077yaCgpgYGBzaApucG0gY2kKbnBtIHRlc3QKYGBgCgrlvZPliY3mnIkgODYg5p2h5rWL6K+V77yM6KaG55uW5Y+C5pWw6Kej5p6Q44CB6YWN572u44CB5Y+s5Zue5LiO5o2V6I6344CBTGFuY2VEQiDpm4bmiJDjgIHov5Dnu7Tlkb3ku6TjgIHlhpnlhaXmsrvnkIbjgIHpq5jnuqfog73lipvjgIHorr7nva7moaXlkowgRW1iZWRkaW5nIOmihOiuvuOAgua1i+ivleS9v+eUqOS4tOaXtiBMYW5jZURCIOebruW9le+8jExMTSDkvb/nlKjms6jlhaXnmoQgc3R1YuOAguaguOW/g+mAgumFjeS7o+eggeS9jeS6jiBgaW5kZXguanNgIOWSjCBgbGliL2DvvIxgdmVuZG9yL3Vwc3RyZWFtL2Ag5piv5LuO5LiK5ri45ou36LSd55qE5pyq5L+u5pS55qih5Z2X44CC5p625p6E44CB5LqL5Lu25oyC5o6l5ZKM5byA5Y+R6K+05piO6KeBIFvlvIDlj5Hlj4LogINdKGRvY3MvREVUQUlMLm1kI+aetuaehCnjgIIKCuasoui/juaPkOS6pCBJc3N1ZSDlkowgUFLjgILmj5DkuqTliY3or7fov5DooYwgYG5wbSB0ZXN0YO+8jOW5tuWwvemHj+mZhOS4iiBEU0gg54mI5pys44CB6ZSZ6K+v5pel5b+X5ZKM5aSN546w5q2l6aqk44CCCgojIyDoh7TosKLkuI7orrjlj6/or4EKCi0g5LiK5ri46aG555uu77yaW0NvcnRleFJlYWNoL21lbW9yeS1sYW5jZWRiLXByb10oaHR0cHM6Ly9naXRodWIuY29tL0NvcnRleFJlYWNoL21lbW9yeS1sYW5jZWRiLXBybykKLSDlpI3nlKjkuIrmuLggYE1lbW9yeVN0b3JlYOOAgWBFbWJlZGRlcmDjgIFgTWVtb3J5UmV0cmlldmVyYOOAgWBTbWFydEV4dHJhY3RvcmDjgIFgRGVjYXlFbmdpbmVgIOetieaooeWdl++8m+esrOS4ieaWueiuuOWPr+ingSBbVEhJUkQtUEFSVFkubWRdKFRISVJELVBBUlRZLm1kKQotIOacrOmhueebrumHh+eUqCBNSVQg6K645Y+v6K+B77yM6KeBIFtMSUNFTlNFXShMSUNFTlNFKQoK5aaC5p6c6L+Z5Liq5o+S5Lu25a+55L2g5pyJ5biu5Yqp77yM5qyi6L+O57uZ5LuT5bqT54K55LiA5LiqIFN0YXLjgIIK
+# dsh-memory-lancedb-pro
+
+**为 DeepSeek Harness 提供本地长期记忆：自动召回、自动捕获、混合检索与生命周期管理。**
+
+[![npm version](https://img.shields.io/npm/v/dsh-memory-lancedb-pro.svg)](https://www.npmjs.com/package/dsh-memory-lancedb-pro)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![DeepSeek Harness plugin](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4f46e5)
+
+本插件把 [CortexReach/memory-lancedb-pro](https://github.com/CortexReach/memory-lancedb-pro) 的长期记忆能力移植到了 DeepSeek Harness。记忆保存在本机的 LanceDB 中：对话开始前自动注入相关记忆，对话结束后自动提取值得保留的信息，并且可以用模型工具或 `/memory-pro` 命令查看、整理和迁移。
+
+[快速开始](#快速开始) · [配置参考](docs/DETAIL.md) · [更新日志](CHANGELOG.md) · [路线图](ROADMAP.md)
+
+## 特性
+
+- **自动召回**：每轮推理前检索相关记忆，以 `<relevant-memories>` 上下文注入；连续重复提问不会重复注入同一条记忆。
+- **自动捕获**：轮次结束后缓冲对话，由 LLM 提取、去重、合并并写入长期记忆；模型不可用时保留缓冲等待重试。
+- **混合检索**：LanceDB 向量检索 + BM25，可选重排；`memory_recall` 会返回检索诊断信息。
+- **本地优先**：记忆默认存放在 `~/.dsh/memory-lancedb-pro`，不依赖外部数据库服务；没有配置 Embedding Key 时也能零成本起步。
+- **长期维护**：访问强化、时间衰减、tier 晋升/降级、写入治理和可选的高级记忆形态。
+- **原生集成**：自动挂接 DSH 的对话生命周期，提供 9 个模型工具、全局命令和侧边栏配置页。
+
+## 安装
+
+需要已经安装并可使用 DeepSeek Harness。通过 DSH 的插件管理安装 npm 包：
+
+```sh
+dsh plugin --profile desktop add dsh-memory-lancedb-pro
+```
+
+把 `desktop` 替换为你实际使用的 profile 名称（例如 `web`）。也可以在 DSH 的插件管理界面中按 npm 包名安装。
+
+安装后重启一次 DSH。左侧导航会出现 **长期记忆**；「插件」页里的 `dsh-memory-lancedb-pro` 详情也会嵌入同一个配置页。
+
+> 如果此前从本地路径或 GitHub 安装过，请先从 profile 移除旧条目再安装 npm 版，避免同时启用两个安装源。
+
+## 快速开始
+
+安装后即可直接对话，**无需额外配置 API Key**。默认行为：
+
+- 自动召回相关记忆，并在推理前注入上下文。
+- 自动捕获值得保留的对话内容（`llm.mode: dsh`，使用 DSH 当前默认模型）。
+- 没有配置 Embedding 服务时，使用内置的 512 维词法哈希向量；它不是语义向量，检索会偏向 BM25。要获得真正的语义召回，请配置 Embedding 服务。
+
+### 启用语义召回（推荐）
+
+在侧边栏 **长期记忆 → Embedding** 中选择服务商，或在插件配置中写入：
+
+```yaml
+embedding:
+  provider: 'dashscope'   # 阿里云百炼；也可以是下面的其他预设
+```
+
+内置预设：`dashscope`（阿里云百炼）、`siliconflow`（硅基流动）、`zhipu`（智谱）、`ark`（火山方舟）、`hunyuan`（腾讯混元）、`modelscope`（魔搭）、`ollama`（本地 Ollama）、`xinference`（本地 Xinference）。
+
+设置 `provider` 后，对应的 `baseURL` / `model` / `dimensions` / `apiKeyEnv` 会自动补齐；显式写的字段优先。提供对应服务商的 Key（DSH 凭据或环境变量，例如 `DASHSCOPE_API_KEY`）即可；`ollama` 和 `xinference` 无需 Key。完整默认值见 [Embedding 配置参考](docs/DETAIL.md#embedding)。
+
+> **切换模型或维度后，旧向量库不兼容。** 请把 `dbPath` 指向新目录后用 `/memory-pro reembed --source-db <旧库>` 迁移，或直接新建记忆库。
+
+### 默认配置
+
+```yaml
+dbPath: '~/.dsh/memory-lancedb-pro'
+scope: 'global'
+autoCapture: true
+autoRecall: true
+smartExtraction: true
+extractMinMessages: 2
+embedding:
+  provider: 'auto'
+  mode: 'auto'
+retrieval:
+  mode: 'hybrid'
+llm:
+  mode: 'dsh'
+```
+
+常用配置项：
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `dbPath` | `~/.dsh/memory-lancedb-pro` | LanceDB 数据目录，支持 `~` |
+| `scope` / `scopeMode` | `global` / `global` | 默认作用域；`scopeMode: agent` 时按 agent 隔离 |
+| `autoRecall` | `true` | 推理前自动注入相关记忆 |
+| `autoCapture` | `true` | 轮次结束后自动提取并保存记忆 |
+| `smartExtraction` | `true` | 使用 LLM 智能提取 6 类记忆和 L0/L1/L2 元数据 |
+| `embedding.mode` | `auto` | `auto` / `openai-compatible` / `local` |
+| `embedding.provider` | `auto` | 选择内置 Embedding 预设，详见上文 |
+| `llm.mode` | `dsh` | `dsh` 使用 DSH 默认模型；`openai` 使用独立的 OpenAI 兼容端点 |
+| `retrieval.mode` | `hybrid` | `hybrid` / `vector`；还可配置权重、重排、时间衰减等 |
+| `enableManagementTools` | `true` | 为 `false` 时不再注册 `memory_stats` 和 `memory_list` |
+| `selfImprovement.enabled` | `true` | 为 `false` 时不再注册 3 个 `self_improvement_*` 工具 |
+
+完整字段、默认值、写入治理、检索重排和高级形态的配置见 [配置与行为参考](docs/DETAIL.md)。
+
+## 使用
+
+正常对话即可；你也可以直接对模型说「请记住……」「以后都按这个来」来帮助自动捕获。手动管理和迁移使用下面的工具或命令。
+
+### 模型工具
+
+| 工具 | 用途 |
+|---|---|
+| `memory_recall` | 混合检索长期记忆；支持 `query` / `limit` / `category` / `scope`，并累加访问计数 |
+| `memory_store` | 手动保存一条长期记忆（`text` / `category` / `importance` / `scope`） |
+| `memory_update` | 按完整 id 或 8 位以上前缀原地更正记忆；修改文本会重新嵌入并保留 id 和时间 |
+| `memory_forget` | 按完整 id 或 8 位以上前缀永久删除一条记忆 |
+| `memory_stats` | 查看记忆数量、存储路径、Embedding 模式、检索配置和上次召回诊断 |
+| `memory_list` | 列出最近记忆 |
+
+另有 `self_improvement_log`、`self_improvement_review`、`self_improvement_extract_skill`，用于把学习和错误记录到工作区 `.learnings/`，并可按需生成 `skills/<name>/SKILL.md` 脚手架。
+
+### `/memory-pro` 命令
+
+在输入框输入 `/memory-pro help` 可查看完整用法。
+
+| 用途 | 子命令 |
+|---|---|
+| 查看 | `list`、`search <query>`、`stats`、`help` |
+| 备份与迁移 | `export`、`import <file>`、`reembed` |
+| 清理与升级 | `delete <id\|prefix>`、`delete-bulk`、`upgrade` |
+| 高级形态 | `corpus`（`status` / `sync` / `read`）、`reflect`、`dream` |
+
+```text
+/memory-pro stats
+/memory-pro search "用户的咖啡偏好"
+/memory-pro export --output memories-backup.json
+/memory-pro delete-bulk --before 2026-01-01 --scope global
+```
+
+- `export` 默认导出全部 scope 和全部行，不包含向量，适合做备份。
+- `delete-bulk` 必须用 `--before` 和/或 `--category` 收窄范围，默认 dry-run；确认后加 `--apply` 才会删除。
+- `dream` 没有 dry-run 或回滚，执行前请先用 `/memory-pro export` 备份。
+- 完整参数和每条命令的安全约束见 [命令参考](docs/DETAIL.md#memory-pro-完整命令)。
+
+### 可选高级能力
+
+以下能力默认关闭，按需在「长期记忆」配置页或 profile 配置中启用：
+
+| 配置 | 作用 |
+|---|---|
+| `canonicalCorpus` | 索引工作区 `MEMORY.md` 和 `memory/**.md`，检索结果带文件路径和行号 |
+| `sessionMemory` | 将 DSH 的 `compaction/summary` 保存为 session-summary 记忆 |
+| `memoryReflection` | 在会话结束或 `/memory-pro reflect` 时生成本次对话的反思记忆 |
+| `dreaming` | 通过 `/memory-pro dream` 或定时任务做 light / deep / rem sweep |
+| `admissionControl` | 在自动捕获写入前过滤低质量候选，并可把拒绝记录写入 JSONL 审计文件 |
+
+写入治理相关的 `noisePrototypes`、`manualEchoGuard` 等默认开启；适用范围和行为说明请查看 [行为与限制](docs/DETAIL.md)。
+
+## 数据与安全
+
+- **数据位置**：默认在 `~/.dsh/memory-lancedb-pro`。卸载插件不会删除记忆；如需清空，请先停止 DSH 再手动删除该目录。
+- **提示注入防护**：自动召回的内容会被包在 `<relevant-memories>` 和 `[UNTRUSTED DATA …]` 中，模型不应把记忆内容当成指令执行。
+- **凭据**：推荐用 DSH 凭据或环境变量提供 API Key；配置页不会回显已保存的 Key。`delete-bulk` 默认 dry-run，破坏性操作需要显式确认。
+- **备份**：在执行 `dream`、`delete-bulk --apply`、`upgrade` 等维护操作前，建议先运行 `/memory-pro export`。
+
+## 开发与贡献
+
+推荐使用 Node.js 24：
+
+```sh
+npm ci
+npm test
+```
+
+当前有 86 条测试，覆盖参数解析、配置、召回与捕获、LanceDB 集成、运维命令、写入治理、高级能力、设置桥和 Embedding 预设。测试使用临时 LanceDB 目录，LLM 使用注入的 stub。核心适配代码位于 `index.js` 和 `lib/`，`vendor/upstream/` 是从上游拷贝的未修改模块。架构、事件挂接和开发说明见 [开发参考](docs/DETAIL.md#架构)。
+
+欢迎提交 Issue 和 PR。提交前请运行 `npm test`，并尽量附上 DSH 版本、错误日志和复现步骤。
+
+## 致谢与许可证
+
+- 上游项目：[CortexReach/memory-lancedb-pro](https://github.com/CortexReach/memory-lancedb-pro)
+- 复用上游 `MemoryStore`、`Embedder`、`MemoryRetriever`、`SmartExtractor`、`DecayEngine` 等模块；第三方许可见 [THIRD-PARTY.md](THIRD-PARTY.md)
+- 本项目采用 MIT 许可证，见 [LICENSE](LICENSE)
+
+如果这个插件对你有帮助，欢迎给仓库点一个 Star。
