@@ -1,3 +1,4 @@
+import type { Disposer, DshContext, DshLogger } from './types/dsh-host.js'
 /**
  * dsh-memory-lancedb-pro — DSH host adapter for memory-lancedb-pro.
  *
@@ -29,24 +30,24 @@ import {
   recallQueryFrom,
 } from './lib/conversation.js'
 import { AutoRecallPolicy } from './lib/recall-policy.js'
-import { shouldSkipRetrieval } from './vendor/upstream/adaptive-retrieval.js'
+import { shouldSkipRetrieval } from '../vendor/upstream/adaptive-retrieval.js'
 
 export const name = 'memory-lancedb-pro'
 export const inject = ['tools']
 
-export function apply(ctx, config) {
+export function apply(ctx: DshContext, config?: unknown): Disposer {
   const settings = resolveSettings(config)
   const log = createLogger(ctx)
   const service = new MemoryService({ ctx, settings, log })
   const entry = ctx?.fiber?.entry
 
   /** @type {Array<() => void>} */
-  const disposers = []
+  const disposers: Disposer[] = []
   /** @type {Map<string, unknown>} */
   const injectedTurns = new Map()
   const recallPolicy = new AutoRecallPolicy()
 
-  const own = (register) => {
+  const own = (register: () => Disposer | void) => {
     try {
       const dispose = register()
       if (typeof dispose === 'function') disposers.push(dispose)
@@ -57,7 +58,7 @@ export function apply(ctx, config) {
 
   // ---- cleanup when an agent leaves the registry -------------------------
   own(() =>
-    ctx.on('agent/disposed', (payload) => {
+    ctx.on('agent/disposed', (payload: any) => {
       const agent = payload?.agent
       const agentId = agent?.id
       if (agentId === undefined) return
@@ -67,7 +68,7 @@ export function apply(ctx, config) {
         try {
           if (agent?.session && typeof agent.session.deriveMessages === 'function') {
             const messages = agent.session.deriveMessages()
-            void service.reflect({ agentId: id, sessionId: id, messages }).catch((error) => {
+            void service.reflect({ agentId: id, sessionId: id, messages }).catch((error: unknown) => {
               log.debug?.(`[memory-lancedb-pro] reflection on dispose failed: ${errorMessage(error)}`)
             })
           }
@@ -84,7 +85,7 @@ export function apply(ctx, config) {
   // ---- P3-2 session memory: one summary memory per compaction -------------
   if (settings.sessionMemory?.enabled === true) {
     own(() =>
-      ctx.on('session/event', (session, event) => {
+      ctx.on('session/event', (session: any, event: any) => {
         try {
           if (!event || event.type !== 'compaction/summary') return
           const summary = event.data?.summary
@@ -103,7 +104,7 @@ export function apply(ctx, config) {
                 log.info?.(`[memory-lancedb-pro] session memory: stored compaction summary (${result.id?.slice?.(0, 8)})`)
               }
             })
-            .catch((error) => log.debug?.(`[memory-lancedb-pro] session memory failed: ${errorMessage(error)}`))
+            .catch((error: unknown) => log.debug?.(`[memory-lancedb-pro] session memory failed: ${errorMessage(error)}`))
         } catch (error) {
           log.debug?.(`[memory-lancedb-pro] session memory hook failed: ${errorMessage(error)}`)
         }
@@ -114,7 +115,7 @@ export function apply(ctx, config) {
   // ---- auto-recall -------------------------------------------------------
   if (settings.autoRecall) {
     own(() =>
-      ctx.on('agent/pre-step', async (payload, next) => {
+      ctx.on('agent/pre-step', async (payload: any, next: any) => {
         const decision = await next()
         if (!decision || decision.kind !== 'enter') return decision
 
@@ -177,7 +178,7 @@ export function apply(ctx, config) {
           if (sessionId && turn !== undefined) injectedTurns.set(sessionId, turn)
 
           if (settings.tierMaintenanceOnAutoRecall) {
-            void service.recordAutoRecall(items, { agentId: sessionId || undefined }).catch((error) => {
+            void service.recordAutoRecall(items, { agentId: sessionId || undefined }).catch((error: unknown) => {
               log.debug?.(`[memory-lancedb-pro] auto-recall lifecycle update failed: ${errorMessage(error)}`)
             })
           }
@@ -212,13 +213,13 @@ export function apply(ctx, config) {
   // ---- auto-capture ------------------------------------------------------
   if (settings.autoCapture) {
     own(() =>
-      ctx.on('agent/turn-stopping', (payload) => {
+      ctx.on('agent/turn-stopping', (payload: any) => {
         try {
           const agent = payload?.agent
           const session = agent?.session
           if (!session || typeof session.deriveMessages !== 'function') return
           const messages = session.deriveMessages()
-          void service.captureTurn(agent?.id, messages).catch((error) => {
+          void service.captureTurn(agent?.id, messages).catch((error: unknown) => {
             log.debug?.(`[memory-lancedb-pro] auto-capture failed: ${errorMessage(error)}`)
           })
         } catch (error) {
@@ -244,7 +245,7 @@ export function apply(ctx, config) {
   const commandRegistered = Boolean(commandsService && typeof commandsService.register === 'function')
   if (commandRegistered) {
     own(() => {
-      const dispose = commandsService.register(buildMemoryCommand({ service, log }))
+      const dispose = commandsService!.register(buildMemoryCommand({ service, log }))
       service.commandRegistered = true
       return () => {
         service.commandRegistered = false
@@ -258,7 +259,7 @@ export function apply(ctx, config) {
 
   // Warm the store in the background; failures are reported but do not break
   // plugin activation (tools will return ok:false and hooks silently skip).
-  void service.init().catch((error) => {
+  void service.init()?.catch((error: unknown) => {
     log.warn(`[memory-lancedb-pro] initialization failed: ${errorMessage(error)}`)
   })
 
@@ -267,7 +268,7 @@ export function apply(ctx, config) {
     own(() => {
       const intervalMs = settings.dreaming.autoIntervalMinutes * 60 * 1000
       const timer = setInterval(() => {
-        void service.dream().catch((error) => {
+        void service.dream().catch((error: unknown) => {
           log.warn(`[memory-lancedb-pro] dreaming sweep failed: ${errorMessage(error)}`)
         })
       }, intervalMs)
@@ -295,9 +296,9 @@ export function apply(ctx, config) {
   }
 }
 
-function createLogger(ctx) {
+function createLogger(ctx: DshContext | undefined): Required<Pick<DshLogger, "info" | "warn" | "debug">> {
   const logger = ctx?.logger
-  const call = (level, args) => {
+  const call = (level: "info" | "warn" | "debug", args: unknown[]) => {
     try {
       if (typeof logger?.[level] === 'function') logger[level](...args)
     } catch {
@@ -305,12 +306,12 @@ function createLogger(ctx) {
     }
   }
   return {
-    info: (...args) => call('info', args),
-    warn: (...args) => call('warn', args),
-    debug: (...args) => call('debug', args),
+    info: (...args: unknown[]) => call('info', args),
+    warn: (...args: unknown[]) => call('warn', args),
+    debug: (...args: unknown[]) => call('debug', args),
   }
 }
 
-function errorMessage(error) {
+function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }

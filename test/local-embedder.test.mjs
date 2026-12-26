@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { LocalHashEmbedder } from '../lib/embed-local.js'
-import { fallbackMemoriesFromUserText, looksLikeMemoryStatement } from '../lib/capture.js'
+import { LocalHashEmbedder } from '../dist/lib/embed-local.js'
+import { fallbackMemoriesFromUserText, looksLikeMemoryStatement } from '../dist/lib/capture.js'
 
 test('local hash embedder is deterministic, normalised and fixed-dimensional', async () => {
   const embedder = new LocalHashEmbedder(128)

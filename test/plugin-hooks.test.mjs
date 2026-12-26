@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { apply } from '../index.js'
+import { apply } from '../dist/index.js'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 

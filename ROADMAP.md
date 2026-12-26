@@ -5,6 +5,8 @@
 > 上游基准：CortexReach/memory-lancedb-pro `v1.1.0-beta.11`。
 > 目标：把上一轮对照中「只做了一半」和「没迁移」的项按价值分批补齐，每一批都能独立发布、独立验证。
 
+> **TypeScript 迁移说明（2026-12-26）**：源码已从根目录 `index.js`、`client.js`、`lib/*.js` 迁至 `src/index.ts`、`src/client.tsx`、`src/lib/*.ts`（`dist/` 为构建产物）；下文保留各阶段的历史记录与当时使用的旧路径。`vendor/upstream/*.js` 仍是上游编译产物。开发与测试需先运行 `npm run build`（测试从 `dist/` 导入），详见 [README](README.md) 与 [开发参考](docs/DETAIL.md#开发与测试)。
+
 ## 优先级总览
 
 | 阶段 | 版本 | 主题 | 规模 | 依赖 |

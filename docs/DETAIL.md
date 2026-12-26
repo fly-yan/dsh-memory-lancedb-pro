@@ -190,7 +190,7 @@ admissionControl:
 - **高级记忆形态**：`canonicalCorpus` 显式开启（默认 false）后索引工作区 `MEMORY.md` / `memory/**.md`，带 path + 行号返回，`syncOnSearch` 增量同步（受 `syncIntervalMs` 节流）；`sessionMemory`（默认 false）在收到 DSH `compaction/summary` 时写 `session-summary` 记忆，且不参与 tier 晋升；`memoryReflection`（默认 false）在会话结束或 `/memory-pro reflect` 时把会话交给当前 LLM 生成反思并写入 reflection 记忆；`dreaming`（默认 false）在 `/memory-pro dream` 或显式 `autoIntervalMinutes` 时执行 sweep。`self_improvement_*` 三个工具默认开启（`selfImprovement.enabled: false` 可关闭），写 `.learnings/LEARNINGS.md`、`ERRORS.md` 并按需生成 `skills/<name>/SKILL.md`。`memory_stats.advanced` 汇总这些状态。
 - **高级能力的限制**：`dreaming` 没有 dry-run 预演与一键回滚（上游引擎不提供）；执行前请用 `/memory-pro export` 备份，或先关闭不想执行的 phase。corpus 的写入统一使用 `global` scope（沿用上游的 “main” agent 规则），`scopeMode: agent` 下不会隔离语料。`memoryReflection` / `dreaming` 依赖真实 LLM 客户端；`llm.mode: dsh` 下通过当前默认模型调用。
 - **未移植**：多 provider 凭据池、Redis 跨机锁、自动备份、`migrate`（从旧 built-in `memory-lancedb` 直接迁移）及 `consolidate`；OpenClaw 专属集成（native memory provider runtime、dreaming bridge、protected transcript recall）不做。**OpenAI Codex OAuth 登录明确不做**（`llm.auth: oauth`）：DSH 已有统一模型凭据，用 `llm.mode: dsh` 或 `llm.mode: openai` + `apiKeyEnv` 即可。上游 60 个编译模块随包保留，当前约 40 个被实际加载。
-- **未修改上游**：`vendor/upstream/*.js` 是上游 `dist/src` 全部 60 个模块的原样拷贝；DSH 适配逻辑全部在 `lib/` 与 `index.js`。升级上游时重新拷贝 `dist/` 并运行 `npm test`。
+- **未修改上游**：`vendor/upstream/*.js` 是上游 `dist/src` 全部 60 个模块的原样拷贝；DSH 适配逻辑全部在 `src/lib/*.ts` 与 `src/index.ts`。升级上游时重新拷贝 `dist/` 并运行 `npm run build && npm test`。
 - **并发**：上游 `MemoryStore` 使用 `proper-lockfile` 做跨进程写锁；插件在 `close()` 中只 `flush()`，不 `destroy()` 单例 store（规避上游 #1035 的 reload 后 store 被销毁问题）。
 - **卸载**：卸载插件不会删除 `~/.dsh/memory-lancedb-pro` 数据；如需清空，请先停止 DSH 再手动删除该目录。
 
@@ -199,21 +199,24 @@ admissionControl:
 ```text
 DSH Host
 └─ dsh-memory-lancedb-pro
-   ├─ index.js             DSH 适配层：apply() 注册 hooks / tools / commands / routes
-   ├─ lib/config.js        配置归一化（embedding / llm / retrieval / scope / capture）
-   ├─ lib/service.js       MemoryService：store / embedder / retriever / extractor / decay 装配
-   ├─ lib/dsh-llm.js       LlmClient 适配：SmartExtractor 走 DSH 默认模型（ctx.llm.stream）
-   ├─ lib/embed-local.js   零依赖词法哈希向量（无 API Key 时的兜底）
-   ├─ lib/embedding-presets.js  国产 Embedding 服务商预设
-   ├─ lib/tools.js         模型工具
-   ├─ lib/conversation.js  召回查询 / 捕获对提取 / <relevant-memories> 注入块
-   ├─ lib/capture.js       确定性兜底捕获（仅显式 remember / 偏好 / 决策语句）
-   ├─ lib/recall-policy.js 连续同 query 重复召回抑制
-   ├─ lib/commands.js      /memory-pro 命令注册（ctx.commands.register）
-   ├─ lib/maintenance.js   export / import / delete-bulk / upgrade / reembed 等运维操作
-   ├─ lib/args.js          命令参数 tokenizer + flag 解析
-   ├─ lib/settings-bridge.js 配置页的 Host 桥接与鉴权
-   ├─ client.js            侧边栏「长期记忆」配置页
+   ├─ src/index.ts         DSH 适配层：apply() 注册 hooks / tools / commands / routes
+   ├─ src/config/schema.ts 设置页 schema 与默认值
+   ├─ src/lib/config.ts    配置归一化（embedding / llm / retrieval / scope / capture）
+   ├─ src/lib/service.ts   MemoryService：store / embedder / retriever / extractor / decay 装配
+   ├─ src/lib/dsh-llm.ts   LlmClient 适配：SmartExtractor 走 DSH 默认模型（ctx.llm.stream）
+   ├─ src/lib/embed-local.ts  零依赖词法哈希向量（无 API Key 时的兜底）
+   ├─ src/lib/embedding-presets.ts  国产 Embedding 服务商预设
+   ├─ src/lib/tools.ts     模型工具
+   ├─ src/lib/conversation.ts  召回查询 / 捕获对提取 / <relevant-memories> 注入块
+   ├─ src/lib/capture.ts   确定性兜底捕获（仅显式 remember / 偏好 / 决策语句）
+   ├─ src/lib/recall-policy.ts 连续同 query 重复召回抑制
+   ├─ src/lib/commands.ts  /memory-pro 命令注册（ctx.commands.register）
+   ├─ src/lib/maintenance.ts  export / import / delete-bulk / upgrade / reembed 等运维操作
+   ├─ src/lib/args.ts      命令参数 tokenizer + flag 解析
+   ├─ src/lib/settings-bridge.ts 配置页的 Host 桥接与鉴权
+   ├─ src/client.tsx       侧边栏「长期记忆」配置页（React）
+   ├─ scripts/build-client.mjs  将 src/client.tsx 打包为 dist/client.js
+   ├─ dist/                npm 包入口（npm run build 生成的 Host 与客户端构建产物）
    └─ vendor/upstream/     上游编译产物（60 个 ESM 模块）+ 对应 TypeScript 源码（src-ts/）
 ```
 
@@ -231,9 +234,11 @@ DSH Host
 
 ```sh
 npm ci
+npm run typecheck
+npm run build
 npm test          # 86 条测试
 ```
 
-测试使用真实 LanceDB 临时目录（`os.tmpdir()`），LLM 走注入的 stub；`test/plugin-hooks.test.mjs` 用假 ctx 验证 hook 与命令注册、卸载清理。测试脚本使用 `node --test --test-isolation=none`，分别提供 `npm run test:unit` 与 `npm run test:integration`。
+测试使用真实 LanceDB 临时目录（`os.tmpdir()`），LLM 走注入的 stub，并从 `dist/` 导入构建产物；干净 clone 需先运行 `npm run build`。`test/plugin-hooks.test.mjs` 用假 ctx 验证 hook 与命令注册、卸载清理。测试脚本使用 `node --test --test-isolation=none`，分别提供 `npm run test:unit` 与 `npm run test:integration`。
 
-修改插件后建议至少运行 `npm test`，并确认非 Windows 环境（GitHub Actions 使用 `ubuntu-latest`、Node.js 24）没有引入 Linux 不兼容的路径或命令。
+修改插件后建议至少运行 `npm run typecheck && npm run build && npm test`，并确认非 Windows 环境（GitHub Actions 使用 `ubuntu-latest`、Node.js 24）没有引入 Linux 不兼容的路径或命令。

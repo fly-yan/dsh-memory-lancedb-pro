@@ -1,3 +1,5 @@
+import type { DshToolDefinition } from '../types/dsh-host.js'
+import type { ResolvedSettings } from './config.js'
 /**
  * P3-3 Self-improvement governance tools, ported from upstream tools.ts:
  *   self_improvement_log           — append a learning/error entry to .learnings
@@ -15,18 +17,18 @@ import {
   appendSelfImprovementEntry,
   countSelfImprovementEntries,
   ensureSelfImprovementLearningFiles,
-} from '../vendor/upstream/self-improvement-files.js'
+} from '../../vendor/upstream/self-improvement-files.js'
 
-function errorMessage(error) {
+function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function escapeRegExp(value) {
+function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 /** Resolve the workspace directory for a tool call (working-directory service → session header → cwd). */
-export function resolveWorkspaceDir(service, agent) {
+export function resolveWorkspaceDir(service: any, agent?: any): string {
   try {
     const wd = typeof service.ctx?.get === 'function' ? service.ctx.get('workingDirectory') : service.ctx?.workingDirectory
     const dir = wd && typeof wd.get === 'function' && agent?.session ? wd.get(agent.session) : undefined
@@ -41,9 +43,9 @@ export function resolveWorkspaceDir(service, agent) {
 
 const SOURCE = 'memory-lancedb-pro/self_improvement_log'
 
-export function buildSelfImprovementTools({ service, settings }) {
+export function buildSelfImprovementTools({ service, settings }: { service: any; settings: ResolvedSettings }): DshToolDefinition[] {
   const maxEntries = settings.selfImprovement?.maxEntries || 500
-  const toWorkspace = (exec) => resolveWorkspaceDir(service, exec?.agent)
+  const toWorkspace = (exec: any): string => resolveWorkspaceDir(service, exec?.agent)
 
   return [
     {
@@ -66,7 +68,7 @@ export function buildSelfImprovementTools({ service, settings }) {
       },
       output: { schema: { type: 'object', additionalProperties: true }, render: renderJson },
       timeoutMs: 30000,
-      async execute(args, exec) {
+      async execute(args: any, exec?: any) {
         try {
           const type = args?.type === 'error' ? 'error' : 'learning'
           const summary = String(args?.summary ?? '').trim()
@@ -106,12 +108,12 @@ export function buildSelfImprovementTools({ service, settings }) {
       parameters: { type: 'object', properties: {}, additionalProperties: false },
       output: { schema: { type: 'object', additionalProperties: true }, render: renderJson },
       timeoutMs: 30000,
-      async execute(_args, exec) {
+      async execute(_args: any, exec?: any) {
         try {
           const workspaceDir = toWorkspace(exec)
           await ensureSelfImprovementLearningFiles(workspaceDir)
           const learningsDir = path.join(workspaceDir, '.learnings')
-          const stats = { pending: 0, high: 0, promoted: 0, total: 0, files: {} }
+          const stats: { pending: number; high: number; promoted: number; total: number; files: Record<string, { entries: number; maxEntries: number; atLimit: boolean }> } = { pending: 0, high: 0, promoted: 0, total: 0, files: {} }
           for (const fileName of ['LEARNINGS.md', 'ERRORS.md']) {
             const content = await readFile(path.join(learningsDir, fileName), 'utf8').catch(() => '')
             const entries = countSelfImprovementEntries(content)
@@ -151,7 +153,7 @@ export function buildSelfImprovementTools({ service, settings }) {
       },
       output: { schema: { type: 'object', additionalProperties: true }, render: renderJson },
       timeoutMs: 30000,
-      async execute(args, exec) {
+      async execute(args: any, exec?: any) {
         try {
           const learningId = String(args?.learningId ?? '').trim()
           const skillName = String(args?.skillName ?? '').trim()
@@ -178,7 +180,7 @@ export function buildSelfImprovementTools({ service, settings }) {
           const safeOutputDir = outputDir
             .replace(/\\/g, '/')
             .split('/')
-            .filter((segment) => segment && segment !== '.' && segment !== '..')
+            .filter((segment: string) => segment && segment !== '.' && segment !== '..')
             .join('/')
           const skillDir = path.join(workspaceDir, safeOutputDir || 'skills', skillName)
           await mkdir(skillDir, { recursive: true })
@@ -236,7 +238,7 @@ export function buildSelfImprovementTools({ service, settings }) {
   ]
 }
 
-function boundedJsonText(value) {
+function boundedJsonText(value: unknown): string {
   let text
   try {
     text = JSON.stringify(value, null, 2)
@@ -247,6 +249,6 @@ function boundedJsonText(value) {
   return text.length > 12000 ? `${text.slice(0, 12000)}…\n(truncated)` : text
 }
 
-function renderJson(_args, value) {
+function renderJson(_args: unknown, value: unknown) {
   return [{ type: 'text', text: boundedJsonText(value) }]
 }

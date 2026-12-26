@@ -4,18 +4,36 @@
  */
 
 export class UsageError extends Error {
-  constructor(message) {
+  constructor(message: string) {
     super(message)
     this.name = 'UsageError'
   }
 }
 
+export interface ParseSpec {
+  boolean?: string[]
+  value?: string[]
+}
+
+export type ParsedFlags = Record<string, string | boolean>
+
+export interface ParsedArgs {
+  positionals: string[]
+  flags: ParsedFlags
+}
+
+export interface IntOptionBounds {
+  min?: number
+  max?: number
+  fallback?: number
+}
+
 /** Split a raw command input into tokens, honouring single/double quotes. */
-export function tokenize(rawInput) {
+export function tokenize(rawInput: unknown): string[] {
   const text = String(rawInput ?? '')
-  const tokens = []
+  const tokens: string[] = []
   let current = ''
-  let quote = null
+  let quote: '"' | "'" | null = null
   let started = false
 
   for (let index = 0; index < text.length; index += 1) {
@@ -29,8 +47,6 @@ export function tokenize(rawInput) {
         index + 1 < text.length &&
         (text[index + 1] === '"' || text[index + 1] === '\\')
       ) {
-        // Only \" and \\ are escapes; other backslashes stay literal so
-        // Windows paths inside double quotes survive unchanged.
         index += 1
         current += text[index]
       } else {
@@ -58,17 +74,11 @@ export function tokenize(rawInput) {
   return tokens
 }
 
-/**
- * @param {string} rawInput
- * @param {{ boolean?: string[], value?: string[] }} spec
- * @returns {{ positionals: string[], flags: Record<string, string | boolean> }}
- */
-export function parseTokens(tokens, spec = {}) {
+export function parseTokens(tokens: string[], spec: ParseSpec = {}): ParsedArgs {
   const booleanFlags = new Set(spec.boolean || [])
   const valueFlags = new Set(spec.value || [])
-  const positionals = []
-  /** @type {Record<string, string | boolean>} */
-  const flags = {}
+  const positionals: string[] = []
+  const flags: ParsedFlags = {}
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]
@@ -107,23 +117,27 @@ export function parseTokens(tokens, spec = {}) {
   return { positionals, flags }
 }
 
-export function parseArgs(rawInput, spec = {}) {
+export function parseArgs(rawInput: unknown, spec: ParseSpec = {}): ParsedArgs {
   return parseTokens(tokenize(rawInput), spec)
 }
 
 /** Return a flag's string value or undefined. */
-export function flagValue(flags, name) {
+export function flagValue(flags: ParsedFlags, name: string): string | undefined {
   const value = flags[name]
   return typeof value === 'string' ? value : undefined
 }
 
 /** Return a flag's boolean value (default false). */
-export function flagBool(flags, name) {
+export function flagBool(flags: ParsedFlags, name: string): boolean {
   return flags[name] === true
 }
 
 /** Parse a positive integer option with bounds. */
-export function intOption(flags, name, { min = 1, max = 100000, fallback } = {}) {
+export function intOption(
+  flags: ParsedFlags,
+  name: string,
+  { min = 1, max = 100000, fallback }: IntOptionBounds = {},
+): number | undefined {
   const raw = flagValue(flags, name)
   if (raw === undefined) return fallback
   if (!/^\d+$/.test(raw)) throw new UsageError(`--${name} must be a positive integer`)

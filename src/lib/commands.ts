@@ -1,20 +1,20 @@
 /**
  * DSH human-command registration for memory maintenance (P1).
- *
- * One global command `/memory-pro` with subcommands; the handler delegates to
- * lib/maintenance.js. Registered only when the profile composes a commands
- * service, so profiles without it keep working unchanged.
  */
 
+import type { DshAgent, DshLogger } from '../types/dsh-host.js'
 import { runMemoryProCommand } from './maintenance.js'
+import type { MemoryService } from './service.js'
 
 export const MEMORY_COMMAND_NAME = 'memory-pro'
 
-/**
- * @param {{ service: import('./service.js').MemoryService, log: any }} deps
- * @returns {{ name: string, description: string, input: { hint: string }, recordInput: boolean, handler: Function }}
- */
-export function buildMemoryCommand({ service, log }) {
+export interface CommandInvocation {
+  rawInput?: string
+  agent?: DshAgent
+  signal?: AbortSignal
+}
+
+export function buildMemoryCommand({ service, log }: { service: MemoryService; log: DshLogger }) {
   return {
     name: MEMORY_COMMAND_NAME,
     description:
@@ -23,7 +23,7 @@ export function buildMemoryCommand({ service, log }) {
       hint: 'list | search <query> | stats | export | import <file> | delete <id> | delete-bulk | upgrade | reembed --source-db <old-db>   — run /memory-pro help',
     },
     recordInput: true,
-    async handler(invocation) {
+    async handler(invocation?: CommandInvocation) {
       const agentId = invocation?.agent?.id === undefined ? undefined : String(invocation.agent.id)
       return runMemoryProCommand(invocation?.rawInput ?? '', {
         service,

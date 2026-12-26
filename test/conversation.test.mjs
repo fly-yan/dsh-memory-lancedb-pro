@@ -8,7 +8,7 @@ import {
   formatRecallBlock,
   recallQueryFrom,
   textOfContent,
-} from '../lib/conversation.js'
+} from '../dist/lib/conversation.js'
 
 const userMessage = (text, id = 'u1') => ({
   id,

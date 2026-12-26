@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { parseArgs, parseTokens, tokenize, flagValue, flagBool, intOption, UsageError } from '../lib/args.js'
+import { parseArgs, parseTokens, tokenize, flagValue, flagBool, intOption, UsageError } from '../dist/lib/args.js'
 
 test('tokenize handles spaces, quotes and escapes', () => {
   assert.deepEqual(tokenize('search tab indentation'), ['search', 'tab', 'indentation'])

@@ -4,7 +4,15 @@
  * preference / decision statements are kept, so noise is not written.
  */
 
-const REMEMBER_HINTS = [
+export type FallbackCategory = 'preference' | 'decision' | 'fact'
+
+export interface FallbackMemoryCandidate {
+  text: string
+  category: FallbackCategory
+  importance: number
+}
+
+const REMEMBER_HINTS: RegExp[] = [
   /\bremember\b/i,
   /\bfrom now on\b/i,
   /\balways use\b/i,
@@ -38,14 +46,14 @@ const PREFIX = /^(?:请|麻烦)?(?:你)?(?:帮我)?(?:记住|记一下|记下来
 
 const LOW_SIGNAL = /^(?:hi|hello|hey|ok|okay|thanks|thank you|你好|您好|谢谢|好的|嗯|哦)[\s!！。,.，]*$/i
 
-export function looksLikeMemoryStatement(text) {
+export function looksLikeMemoryStatement(text: unknown): boolean {
   const value = String(text ?? '').trim()
   if (value.length < 4 || value.length > 2000) return false
   if (LOW_SIGNAL.test(value)) return false
   return REMEMBER_HINTS.some((pattern) => pattern.test(value))
 }
 
-export function cleanMemoryStatement(text) {
+export function cleanMemoryStatement(text: unknown): string {
   return String(text ?? '')
     .replace(/\s+/g, ' ')
     .replace(PREFIX, '')
@@ -53,17 +61,13 @@ export function cleanMemoryStatement(text) {
     .slice(0, 500)
 }
 
-function classify(text) {
+function classify(text: string): FallbackCategory {
   if (/prefer|喜欢|偏好|习惯|always|never|总是|不要|别用|please use/i.test(text)) return 'preference'
   if (/decided|decision|决定|采用|改用|就选|instead of|而不是/i.test(text)) return 'decision'
   return 'fact'
 }
 
-/**
- * @param {string} userText
- * @returns {Array<{ text: string, category: string, importance: number }>}
- */
-export function fallbackMemoriesFromUserText(userText) {
+export function fallbackMemoriesFromUserText(userText: unknown): FallbackMemoryCandidate[] {
   const raw = String(userText ?? '').trim()
   if (!looksLikeMemoryStatement(raw)) return []
   const text = cleanMemoryStatement(raw)

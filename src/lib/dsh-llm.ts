@@ -1,26 +1,22 @@
 /**
  * LlmClient adapter that lets upstream SmartExtractor use the DSH default
  * model through `ctx.llm.stream()` instead of a separate API key.
- *
- * Implements the three methods upstream's SmartExtractor calls:
- *   completeJson(prompt, label?, systemPrompt?, temperature?)
- *   completeText(prompt, label?, systemPrompt?, temperature?)
- *   getLastError()
  */
 
-function errorMessage(error) {
+import type { DshContext, DshModelSelection } from '../types/dsh-host.js'
+
+function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
 /** Remove reasoning traces and code fences, then locate the first JSON value. */
-export function extractJsonFromText(raw) {
+export function extractJsonFromText(raw: unknown): unknown {
   if (typeof raw !== 'string') return undefined
   let text = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
-  // Strip a leading reasoning paragraph only when it clearly ends with a brace.
   const fence = text.match(/```(?:json)?\s*\n?([\s\S]*?)```/i)
   if (fence) text = fence[1].trim()
 
-  const tryParse = (candidate) => {
+  const tryParse = (candidate: string): unknown => {
     try {
       return JSON.parse(candidate)
     } catch {
@@ -31,7 +27,7 @@ export function extractJsonFromText(raw) {
   const direct = tryParse(text)
   if (direct !== undefined) return direct
 
-  for (const open of ['{', '[']) {
+  for (const open of ['{', '['] as const) {
     const start = text.indexOf(open)
     if (start === -1) continue
     const close = open === '{' ? '}' : ']'
@@ -61,24 +57,46 @@ export function extractJsonFromText(raw) {
   return undefined
 }
 
+export interface DshLlmConfig {
+  provider?: string
+  model?: string
+  reasoningEffort?: string
+  temperature?: number
+  maxOutputTokens?: number
+  timeoutMs?: number
+}
+
 export class DshLlmClient {
-  constructor({ ctx, config, log }) {
+  private readonly ctx: DshContext | undefined
+  private readonly config: DshLlmConfig
+  private readonly log: (...args: unknown[]) => void
+  private lastError: string | null
+
+  constructor({
+    ctx,
+    config,
+    log,
+  }: {
+    ctx?: DshContext
+    config: DshLlmConfig
+    log?: (...args: unknown[]) => void
+  }) {
     this.ctx = ctx
     this.config = config
     this.log = log || (() => {})
     this.lastError = null
   }
 
-  _service(name) {
+  private _service(name: string): any {
     try {
       if (typeof this.ctx?.get === 'function') return this.ctx.get(name)
     } catch {
       /* fall through to direct property access */
     }
-    return this.ctx?.[name]
+    return (this.ctx as Record<string, unknown> | undefined)?.[name]
   }
 
-  _selection() {
+  private _selection(): DshModelSelection | null {
     if (this.config?.provider && this.config?.model) {
       return { provider: this.config.provider, model: this.config.model }
     }
@@ -94,7 +112,12 @@ export class DshLlmClient {
     return null
   }
 
-  async completeText(prompt, label, systemPrompt, temperature) {
+  async completeText(
+    prompt: unknown,
+    label?: string,
+    systemPrompt?: string,
+    temperature?: number,
+  ): Promise<string | null> {
     this.lastError = null
     const llm = this._service('llm')
     if (!llm || typeof llm.stream !== 'function') {
@@ -106,14 +129,14 @@ export class DshLlmClient {
       this.lastError = this.lastError || 'no DSH model selection is available'
       return null
     }
-    const options = {
+    const options: Record<string, unknown> = {
       provider: selection.provider,
       model: selection.model,
       messages: [{ role: 'user', content: [{ type: 'text', text: String(prompt ?? '') }] }],
       maxTokens: this.config.maxOutputTokens,
       temperature: Number.isFinite(temperature) ? temperature : this.config.temperature,
       purpose: 'memory-lancedb-pro',
-      signal: AbortSignal.timeout(this.config.timeoutMs),
+      signal: AbortSignal.timeout(this.config.timeoutMs ?? 60000),
     }
     if (systemPrompt) options.system = systemPrompt
     if (this.config.reasoningEffort) options.reasoningEffort = this.config.reasoningEffort
@@ -121,7 +144,7 @@ export class DshLlmClient {
     try {
       let text = ''
       let deltaSeen = false
-      let failure = null
+      let failure: unknown = null
       for await (const chunk of llm.stream(options)) {
         if (!chunk) continue
         if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
@@ -153,7 +176,12 @@ export class DshLlmClient {
     }
   }
 
-  async completeJson(prompt, label, systemPrompt, temperature) {
+  async completeJson(
+    prompt: unknown,
+    label?: string,
+    systemPrompt?: string,
+    temperature?: number,
+  ): Promise<any> {
     const text = await this.completeText(prompt, label, systemPrompt, temperature)
     if (text === null) return null
     const parsed = extractJsonFromText(text)
@@ -164,11 +192,11 @@ export class DshLlmClient {
     return parsed
   }
 
-  getLastError() {
+  getLastError(): string | null {
     return this.lastError
   }
 }
 
-function onlyTextBlock(block) {
-  return block && block.type === 'text' && typeof block.text === 'string' && block.text !== ''
+function onlyTextBlock(block: any): block is { type: 'text'; text: string } {
+  return Boolean(block && block.type === 'text' && typeof block.text === 'string' && block.text !== '')
 }

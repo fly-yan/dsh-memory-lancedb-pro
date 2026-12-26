@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, appendFileSync, existsSy
 import os from 'node:os'
 import path from 'node:path'
 
-import { resolveSettings } from '../lib/config.js'
-import { MemoryService } from '../lib/service.js'
-import { buildTools } from '../lib/tools.js'
-import { runMemoryProCommand } from '../lib/maintenance.js'
+import { resolveSettings } from '../dist/lib/config.js'
+import { MemoryService } from '../dist/lib/service.js'
+import { buildTools } from '../dist/lib/tools.js'
+import { runMemoryProCommand } from '../dist/lib/maintenance.js'
 import { parseSmartMetadata } from '../vendor/upstream/smart-metadata.js'
 
 const silentLog = { info() {}, warn() {}, debug() {} }
@@ -394,7 +394,7 @@ test('P3-2 session/event hook stores a session-summary memory when sessionMemory
     tools: { register(definition) { toolMap.set(definition.name, definition); return () => toolMap.delete(definition.name) } },
     logger: { info() {}, warn() {}, debug() {} },
   }
-  const { apply } = await import('../index.js')
+  const { apply } = await import('../dist/index.js')
   const dispose = apply(ctx, {
     dbPath: db, embedding: { mode: 'local' }, smartExtraction: false, autoCapture: false, autoRecall: false,
     sessionMemory: { enabled: true },

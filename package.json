@@ -4,27 +4,28 @@
   "description": "LanceDB-backed long-term memory for DeepSeek Harness: auto-capture, auto-recall, hybrid retrieval, lifecycle decay and memory tools. Ported from OpenClaw memory-lancedb-pro.",
   "type": "module",
   "icon": "./icon.svg",
-  "main": "./index.js",
+  "main": "./dist/index.js",
   "exports": {
-    ".": "./index.js",
-    "./client": "./client.js",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": "./dist/client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
-    "index.js",
-    "client.js",
-    "lib/",
-    "vendor/upstream/",
+    "dist/",
+    "vendor/upstream/*.js",
     "locale/",
     "docs/",
+    "CHANGELOG.md",
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
     "ROADMAP.md",
     "THIRD-PARTY.md",
-    "LICENSE",
-    "test/"
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {
@@ -40,6 +41,11 @@
     }
   },
   "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "build:server": "tsc -p tsconfig.json",
+    "build:client": "node scripts/build-client.mjs",
+    "build": "npm run build:server && npm run build:client",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test",
     "test": "node --test --test-isolation=none test/args.test.mjs test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/recall-policy.test.mjs test/service.test.mjs test/plugin-hooks.test.mjs test/maintenance.test.mjs test/governance.test.mjs test/p3.test.mjs test/settings-bridge.test.mjs test/embedding-presets.test.mjs",
     "test:unit": "node --test --test-isolation=none test/args.test.mjs test/config.test.mjs test/conversation.test.mjs test/dsh-llm.test.mjs test/local-embedder.test.mjs test/recall-policy.test.mjs",
     "test:integration": "node --test --test-isolation=none test/service.test.mjs"
@@ -73,5 +79,12 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
-  }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  },
+  "types": "./dist/index.d.ts"
 }

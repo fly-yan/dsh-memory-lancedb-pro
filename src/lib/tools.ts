@@ -1,3 +1,5 @@
+import type { DshToolDefinition } from '../types/dsh-host.js'
+import type { ResolvedSettings } from './config.js'
 /**
  * Tool definitions registered with ctx.tools.register().
  *
@@ -9,7 +11,7 @@
 const MAX_RENDER_CHARS = 12000
 import { buildSelfImprovementTools } from './self-improvement.js'
 
-function envelope(properties) {
+function envelope(properties: Record<string, unknown>) {
   return {
     type: 'object',
     additionalProperties: true,
@@ -21,11 +23,11 @@ function envelope(properties) {
   }
 }
 
-function clip(text, max) {
+function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}…\n(truncated ${text.length - max} chars)` : text
 }
 
-function boundedJsonText(value) {
+function boundedJsonText(value: unknown): string {
   if (typeof value === 'string') return clip(value, MAX_RENDER_CHARS)
   let text
   try {
@@ -37,11 +39,11 @@ function boundedJsonText(value) {
   return clip(text, MAX_RENDER_CHARS)
 }
 
-function renderJson(_args, value) {
+function renderJson(_args: unknown, value: unknown) {
   return [{ type: 'text', text: boundedJsonText(value) }]
 }
 
-function errorMessage(error) {
+function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
@@ -72,9 +74,9 @@ const memoryItemSchema = {
 /**
  * @param {{ service: import('./service.js').MemoryService, settings: any }} deps
  */
-export function buildTools({ service, settings }) {
+export function buildTools({ service, settings }: { service: any; settings: ResolvedSettings }): DshToolDefinition[] {
   const TOOL_TIMEOUT_MS = 120000
-  const tools = [
+  const tools: DshToolDefinition[] = [
     {
       name: 'memory_recall',
       description:
@@ -102,7 +104,7 @@ export function buildTools({ service, settings }) {
         render: renderJson,
       },
       timeoutMs: TOOL_TIMEOUT_MS,
-      async execute(args, exec) {
+      async execute(args: any, exec?: any) {
         const query = String(args?.query ?? '').trim()
         if (query === '') return { ok: false, error: 'query must not be empty' }
         try {
@@ -145,7 +147,7 @@ export function buildTools({ service, settings }) {
         render: renderJson,
       },
       timeoutMs: TOOL_TIMEOUT_MS,
-      async execute(args, exec) {
+      async execute(args: any, exec?: any) {
         const text = String(args?.text ?? '').trim()
         if (text === '') return { ok: false, error: 'text must not be empty' }
         try {
@@ -187,7 +189,7 @@ export function buildTools({ service, settings }) {
         render: renderJson,
       },
       timeoutMs: TOOL_TIMEOUT_MS,
-      async execute(args, exec) {
+      async execute(args: any, exec?: any) {
         try {
           const memory = await service.updateMemory({
             id: args?.id,
@@ -221,7 +223,7 @@ export function buildTools({ service, settings }) {
         render: renderJson,
       },
       timeoutMs: TOOL_TIMEOUT_MS,
-      async execute(args, exec) {
+      async execute(args: any, exec?: any) {
         try {
           const result = await service.forgetMemory({
             id: args?.id,
@@ -249,7 +251,7 @@ export function buildTools({ service, settings }) {
         },
         output: { schema: envelope({}), render: renderJson },
         timeoutMs: TOOL_TIMEOUT_MS,
-        async execute(args, exec) {
+        async execute(args: any, exec?: any) {
           try {
             const stats = await service.stats({ scope: args?.scope, agentId: exec?.agent?.id })
             return { ok: true, ...stats }
@@ -276,7 +278,7 @@ export function buildTools({ service, settings }) {
           render: renderJson,
         },
         timeoutMs: TOOL_TIMEOUT_MS,
-        async execute(args, exec) {
+        async execute(args: any, exec?: any) {
           try {
             const items = await service.listMemories({
               limit: args?.limit ?? 20,

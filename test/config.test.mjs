@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import os from 'node:os'
 import path from 'node:path'
 
-import { expandEnvVars, resolveDbPath, resolveSettings } from '../lib/config.js'
+import { expandEnvVars, resolveDbPath, resolveSettings } from '../dist/lib/config.js'
 
 test('defaults: auto capture/recall on, smart extraction on, lexically usable embedding mode auto', () => {
   const settings = resolveSettings({})

@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { resolveSettings } from '../lib/config.js'
+import { resolveSettings } from '../dist/lib/config.js'
 import {
   validateConfigPatch,
   mergeConfig,
   buildSettingsRoutes,
   describeSettings,
-} from '../lib/settings-bridge.js'
+} from '../dist/lib/settings-bridge.js'
 
 const silentLog = { info() {}, warn() {}, debug() {} }
 
@@ -234,10 +234,10 @@ test('routes: guard rejects wrong method, cross-site and mismatched origin; no e
 })
 
 test('client module registers the sidebar entry, main page and plugins.bundle.config slot for dsh-memory-lancedb-pro', async () => {
-  const clientPath = fileURLToPath(new URL('../client.js', import.meta.url))
+  const clientPath = fileURLToPath(new URL('../dist/client.js', import.meta.url))
   const source = readFileSync(clientPath, 'utf8')
   assert.ok(source.includes("id: 'dsh-memory-lancedb-pro'"))
-  assert.ok(source.includes("id: 'memory-lancedb-pro'"))
+  assert.match(source, /id:\s*['"]memory-lancedb-pro['"]/)
   assert.ok(source.includes('长期记忆'))
 
   // Load the real client module under a fake module loader and exercise its apply().
@@ -247,7 +247,7 @@ test('client module registers the sidebar entry, main page and plugins.bundle.co
       load(definition) { loaded = definition },
     },
   }
-  await import(`../client.js?t=${Date.now()}`)
+  await import(`../dist/client.js?t=${Date.now()}`)
   assert.ok(loaded, 'module loader received the definition')
   assert.equal(loaded.id, 'dsh-memory-lancedb-pro')
   const fakeReact = {
@@ -293,7 +293,7 @@ test('index.apply registers the bridge routes via ctx.inject(webServer) and the 
   const { mkdtempSync, rmSync } = await import('node:fs')
   const os = await import('node:os')
   const path = await import('node:path')
-  const { apply } = await import('../index.js')
+  const { apply } = await import('../dist/index.js')
   const dir = mkdtempSync(path.join(os.tmpdir(), 'dsh-mlp-ui-apply-'))
   const routes = []
   const injectCalls = []

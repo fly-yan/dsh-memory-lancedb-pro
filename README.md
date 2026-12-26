@@ -159,12 +159,14 @@ llm:
 
 ```sh
 npm ci
+npm run typecheck
+npm run build
 npm test
 ```
 
-当前有 86 条测试，覆盖参数解析、配置、召回与捕获、LanceDB 集成、运维命令、写入治理、高级能力、设置桥和 Embedding 预设。测试使用临时 LanceDB 目录，LLM 使用注入的 stub。核心适配代码位于 `index.js` 和 `lib/`，`vendor/upstream/` 是从上游拷贝的未修改模块。架构、事件挂接和开发说明见 [开发参考](docs/DETAIL.md#架构)。
+当前有 86 条测试，覆盖参数解析、配置、召回与捕获、LanceDB 集成、运维命令、写入治理、高级能力、设置桥和 Embedding 预设。测试使用临时 LanceDB 目录，LLM 使用注入的 stub，并从 `dist/` 导入构建产物，因此干净 clone 需先运行 `npm run build`。核心适配代码位于 `src/index.ts`、`src/lib/` 和 `src/client.tsx`；`src/config/schema.ts` 定义设置页的配置 schema，`vendor/upstream/` 保留上游未修改的 JavaScript 模块及其 TypeScript 源码。架构、事件挂接和开发说明见 [开发参考](docs/DETAIL.md#架构)。
 
-欢迎提交 Issue 和 PR。提交前请运行 `npm test`，并尽量附上 DSH 版本、错误日志和复现步骤。
+欢迎提交 Issue 和 PR。提交前请运行 `npm run typecheck && npm run build && npm test`，并尽量附上 DSH 版本、错误日志和复现步骤。
 
 ## 致谢与许可证
 

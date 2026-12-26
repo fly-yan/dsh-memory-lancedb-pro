@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { DshLlmClient, extractJsonFromText } from '../lib/dsh-llm.js'
-import { DEFAULT_LLM } from '../lib/config.js'
+import { DshLlmClient, extractJsonFromText } from '../dist/lib/dsh-llm.js'
+import { DEFAULT_LLM } from '../dist/lib/config.js'
 
 function fakeCtx({ chunks, selection = { provider: 'ark', model: 'deepseek-v4.1-flash' } }) {
   const calls = []

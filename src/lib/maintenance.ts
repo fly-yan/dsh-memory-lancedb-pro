@@ -1,3 +1,5 @@
+import type { DshLogger } from '../types/dsh-host.js'
+import type { MemoryService } from './service.js'
 /**
  * P1 operations behind the `/memory-pro` command: export, import,
  * delete, delete-bulk, upgrade, reembed, plus the CLI views of
@@ -12,8 +14,8 @@ import { randomUUID } from 'node:crypto'
 import { readFile, writeFile, realpath, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
-import { createMemoryUpgrader } from '../vendor/upstream/memory-upgrader.js'
-import { loadLanceDB } from '../vendor/upstream/store.js'
+import { createMemoryUpgrader } from '../../vendor/upstream/memory-upgrader.js'
+import { loadLanceDB } from '../../vendor/upstream/store.js'
 
 import { resolveDbPath } from './config.js'
 import { tokenize, parseTokens, flagValue, flagBool, intOption, UsageError } from './args.js'
@@ -22,17 +24,17 @@ const MAX_TEXT = 12000
 const PAGE_SIZE = 500
 const LEGACY_CATEGORIES = new Set(['preference', 'fact', 'decision', 'entity', 'other'])
 
-function errorMessage(error) {
+function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function clip(text, max = MAX_TEXT) {
+function clip(text: unknown, max = MAX_TEXT): string {
   const value = String(text ?? '')
   return value.length > max ? `${value.slice(0, max)}鈥n(truncated ${value.length - max} chars)` : value
 }
 
-function countBy(rows, field) {
-  const counts = {}
+function countBy(rows: any[], field: string): Record<string, number> {
+  const counts: Record<string, number> = {}
   for (const row of rows) {
     const key = row?.[field] === undefined || row?.[field] === null ? '(none)' : String(row[field])
     counts[key] = (counts[key] || 0) + 1
@@ -74,9 +76,9 @@ export function helpText() {
 // ---------------------------------------------------------------------------
 
 /** Page through every matching row (all scopes when scopeFilter is undefined). */
-export async function fetchAllEntries(store, { scopeFilter, category, limit } = {}) {
-  const rows = []
-  const max = Number.isFinite(limit) && limit > 0 ? Math.trunc(limit) : Infinity
+export async function fetchAllEntries(store: any, { scopeFilter, category, limit }: { scopeFilter?: string[]; category?: string; limit?: number } = {}): Promise<any[]> {
+  const rows: any[] = []
+  const max = typeof limit === 'number' && Number.isFinite(limit) && limit > 0 ? Math.trunc(limit) : Infinity
   let offset = 0
   while (rows.length < max) {
     const want = Math.min(PAGE_SIZE, max - rows.length)
@@ -89,7 +91,7 @@ export async function fetchAllEntries(store, { scopeFilter, category, limit } = 
   return rows
 }
 
-function toExportEntry(entry) {
+function toExportEntry(entry: any) {
   return {
     id: entry.id,
     text: entry.text,
@@ -104,7 +106,7 @@ function toExportEntry(entry) {
 /**
  * @returns {Promise<{ text: string, format: string, count: number, data: any, memories: any[], scopeCounts: Record<string, number> }>}
  */
-export async function exportMemories(service, { scope, category, format = 'json', limit } = {}) {
+export async function exportMemories(service: MemoryService, { scope, category, format = 'json', limit }: { scope?: string; category?: string; format?: string; limit?: number } = {}) {
   await service.init()
   if (format !== 'json' && format !== 'jsonl') throw new UsageError('--format must be json or jsonl')
   const scopeFilter = scope ? [service.resolveScope(scope)] : undefined
@@ -126,7 +128,7 @@ export async function exportMemories(service, { scope, category, format = 'json'
 }
 
 /** Parse an export JSON document, a bare JSON array, or JSONL. */
-export function parseImportText(input) {
+export function parseImportText(input: unknown): { format: string; memories: any[] } {
   const trimmed = String(input ?? '').trim()
   if (trimmed === '') throw new UsageError('import file is empty')
   let parsed
@@ -154,7 +156,7 @@ export function parseImportText(input) {
   return { format: 'jsonl', memories }
 }
 
-export function validateImportEntry(raw, index, { defaultScope, overrideScope }) {
+export function validateImportEntry(raw: any, index: number, { defaultScope, overrideScope }: { defaultScope: string; overrideScope?: string }) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'entry is not an object' }
   const text = typeof raw.text === 'string' ? raw.text.trim() : ''
   if (text === '') return { error: 'text is required' }
@@ -179,13 +181,13 @@ export function validateImportEntry(raw, index, { defaultScope, overrideScope })
  * without an id get a fresh UUID. Text is re-embedded with the current
  * embedder; id/scope/timestamp/metadata are preserved.
  */
-export async function importMemoriesFromText(service, { text, scope, dryRun = false, agentId } = {}) {
+export async function importMemoriesFromText(service: MemoryService, { text, scope, dryRun = false, agentId }: { text?: string; scope?: string; dryRun?: boolean; agentId?: string } = {}) {
   await service.init()
   const { format, memories } = parseImportText(text)
   const overrideScope = scope ? service.resolveScope(scope, agentId) : undefined
   const defaultScope = service.settings.scope
-  const valid = []
-  const errors = []
+  const valid: any[] = []
+  const errors: string[] = []
   memories.forEach((raw, index) => {
     const result = validateImportEntry(raw, index, { defaultScope, overrideScope })
     if (result.error) errors.push(`#${index + 1}: ${result.error}`)
@@ -253,13 +255,13 @@ export async function importMemoriesFromText(service, { text, scope, dryRun = fa
 // Delete
 // ---------------------------------------------------------------------------
 
-export async function deleteOne(service, { id, scope, agentId } = {}) {
+export async function deleteOne(service: MemoryService, { id, scope, agentId }: { id?: string; scope?: string; agentId?: string } = {}) {
   const value = String(id ?? '').trim()
   if (value === '') throw new UsageError('delete requires a memory id or 8+ character prefix')
   return service.forgetMemory({ id: value, scope, agentId })
 }
 
-export function parseBefore(value) {
+export function parseBefore(value: unknown): number {
   const raw = String(value ?? '').trim()
   if (raw === '') throw new UsageError('--before must be a date such as 2026-01-31')
   if (/^\d+$/.test(raw)) {
@@ -276,7 +278,7 @@ export function parseBefore(value) {
  * narrowing filter, is dry-run unless --apply is supplied, and stays inside
  * one resolved scope (default or allowed).
  */
-export async function deleteBulk(service, { scope, agentId, before, category, apply = false, limit } = {}) {
+export async function deleteBulk(service: MemoryService, { scope, agentId, before, category, apply = false, limit }: { scope?: string; agentId?: string; before?: string | number; category?: string; apply?: boolean; limit?: number } = {}) {
   await service.init()
   if (!before && !category) {
     throw new UsageError('delete-bulk needs a narrowing filter: --before and/or --category')
@@ -288,7 +290,7 @@ export async function deleteBulk(service, { scope, agentId, before, category, ap
     category: typeof category === 'string' && category.trim() !== '' ? category.trim() : undefined,
   })
   const matching = beforeMs === undefined ? entries : entries.filter((entry) => Number(entry.timestamp) < beforeMs)
-  const capped = Number.isFinite(limit) && limit > 0 ? matching.slice(0, limit) : matching
+  const capped = typeof limit === 'number' && Number.isFinite(limit) && limit > 0 ? matching.slice(0, limit) : matching
 
   if (!apply) {
     return {
@@ -333,11 +335,11 @@ export async function deleteBulk(service, { scope, agentId, before, category, ap
 // Upgrade (legacy metadata -> smart metadata)
 // ---------------------------------------------------------------------------
 
-export async function upgradeMemories(service, { scope, dryRun = false, noLlm = false, limit, batchSize = 10 } = {}) {
+export async function upgradeMemories(service: MemoryService, { scope, dryRun = false, noLlm = false, limit, batchSize = 10 }: { scope?: string; dryRun?: boolean; noLlm?: boolean; limit?: number; batchSize?: number } = {}) {
   await service.init()
   const scopeFilter = scope ? [service.resolveScope(scope)] : undefined
   const upgrader = createMemoryUpgrader(service.store, noLlm ? null : service.llmClient || null, {
-    log: (message) => service.log.debug?.(`[memory-lancedb-pro] upgrader: ${message}`),
+    log: (message: string) => service.log.debug?.(`[memory-lancedb-pro] upgrader: ${message}`),
   })
   const counts = await upgrader.countLegacy(scopeFilter)
   if (dryRun || counts.legacy === 0) return { dryRun, counts, result: null }
@@ -349,12 +351,12 @@ export async function upgradeMemories(service, { scope, dryRun = false, noLlm = 
 // Reembed (source db -> current dbPath, which must be a different directory)
 // ---------------------------------------------------------------------------
 
-function normalizedPathForCompare(value) {
+function normalizedPathForCompare(value: string): string {
   const resolved = path.resolve(value)
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved
 }
 
-export async function reembedMemories(service, { sourceDb, dryRun = false, skipExisting = false, batchSize = 32, limit } = {}) {
+export async function reembedMemories(service: MemoryService, { sourceDb, dryRun = false, skipExisting = false, batchSize = 32, limit }: { sourceDb?: string; dryRun?: boolean; skipExisting?: boolean; batchSize?: number; limit?: number } = {}): Promise<Record<string, any>> {
   await service.init()
   if (typeof sourceDb !== 'string' || sourceDb.trim() === '') {
     throw new UsageError('reembed requires --source-db <path> pointing at the old database directory')
@@ -384,10 +386,10 @@ export async function reembedMemories(service, { sourceDb, dryRun = false, skipE
   try {
     const table = await db.openTable('memories')
     let query = table.query().select(['id', 'text', 'category', 'scope', 'importance', 'timestamp', 'metadata'])
-    if (Number.isFinite(limit) && limit > 0) query = query.limit(Math.trunc(limit))
+    if (typeof limit === 'number' && Number.isFinite(limit) && limit > 0) query = query.limit(Math.trunc(limit))
     rows = (await query.toArray())
-      .filter((row) => row && typeof row.text === 'string' && row.text.trim().length > 0)
-      .filter((row) => row.id && row.id !== '__schema__')
+      .filter((row: any) => row && typeof row.text === 'string' && row.text.trim().length > 0)
+      .filter((row: any) => row.id && row.id !== '__schema__')
   } finally {
     try {
       if (typeof db.close === 'function') await db.close()
@@ -415,10 +417,10 @@ export async function reembedMemories(service, { sourceDb, dryRun = false, skipE
     }
   }
 
-  const embedBatch = async (texts) => {
+  const embedBatch = async (texts: string[]) => {
     if (typeof service.embedder.embedBatchPassage === 'function') return service.embedder.embedBatchPassage(texts)
     if (typeof service.embedder.embedBatch === 'function') return service.embedder.embedBatch(texts)
-    return Promise.all(texts.map((text) => service.embedder.embedPassage(text)))
+    return Promise.all(texts.map((text: string) => service.embedder.embedPassage(text)))
   }
 
   let imported = 0
@@ -427,8 +429,8 @@ export async function reembedMemories(service, { sourceDb, dryRun = false, skipE
   let scopeless = 0
   const failures = []
   for (let offset = 0; offset < rows.length; offset += batchSize) {
-    const batch = rows.slice(offset, offset + batchSize)
-    const texts = batch.map((row) => String(row.text))
+    const batch: any[] = rows.slice(offset, offset + batchSize)
+    const texts = batch.map((row: any) => String(row.text))
     let vectors
     try {
       vectors = await embedBatch(texts)
@@ -479,19 +481,19 @@ export async function reembedMemories(service, { sourceDb, dryRun = false, skipE
 // Command dispatch + formatting
 // ---------------------------------------------------------------------------
 
-function formatMemoryLine(item) {
+function formatMemoryLine(item: any): string {
   const id = typeof item.id === 'string' ? item.id.slice(0, 8) : '?'
   const meta = [item.category, item.scope, item.tier || null].filter(Boolean).join(' / ')
   const time = Number(item.timestamp) ? new Date(Number(item.timestamp)).toISOString().slice(0, 10) : ''
   return `- [${id}] (${meta})${time ? ` ${time}` : ''} ${String(item.text ?? '').replace(/\s+/g, ' ').slice(0, 200)}`
 }
 
-function formatMemoryList(items) {
+function formatMemoryList(items: any[]): string {
   if (!items.length) return '(no memories)'
   return items.map(formatMemoryLine).join('\n')
 }
 
-async function runSubcommand(tokens, { service, agentId, getMessages }) {
+async function runSubcommand(tokens: string[], { service, agentId, getMessages }: { service: MemoryService; agentId?: string; getMessages?: () => any[] }): Promise<string> {
   const sub = tokens[0]
   if (sub === undefined || sub === 'help' || sub === '--help' || sub === '-h') return helpText()
 
@@ -585,7 +587,7 @@ async function runSubcommand(tokens, { service, agentId, getMessages }) {
       dryRun: flagBool(flags, 'dry-run'),
       agentId,
     })
-    const lines = []
+    const lines: string[] = []
     if (result.dryRun) {
       lines.push('DRY RUN 鈥?nothing was written.')
       lines.push(`file: ${filePath} (${result.format})`)
@@ -594,8 +596,8 @@ async function runSubcommand(tokens, { service, agentId, getMessages }) {
     } else {
       lines.push(`imported: ${result.imported}  skipped: ${result.skipped}  failed: ${result.failed}  invalid: ${result.invalid}`)
     }
-    if (result.errors?.length) lines.push('invalid entries:', ...result.errors.map((line) => `  ${line}`))
-    if (result.failures?.length) lines.push('failures:', ...result.failures.map((line) => `  ${line}`))
+    if (result.errors?.length) lines.push('invalid entries:', ...result.errors.map((line: string) => `  ${line}`))
+    if (result.failures?.length) lines.push('failures:', ...result.failures.map((line: string) => `  ${line}`))
     return lines.join('\n')
   }
 
@@ -632,7 +634,7 @@ async function runSubcommand(tokens, { service, agentId, getMessages }) {
       return lines.join('\n')
     }
     const lines = [`filters: ${filters}`, `deleted: ${result.deleted} of ${result.count}`]
-    if (result.failures?.length) lines.push('failures:', ...result.failures.map((line) => `  ${line}`))
+    if (result.failures?.length) lines.push('failures:', ...result.failures.map((line: string) => `  ${line}`))
     return lines.join('\n')
   }
 
@@ -658,7 +660,7 @@ async function runSubcommand(tokens, { service, agentId, getMessages }) {
       lines.unshift('DRY RUN 鈥?nothing was modified.')
     } else if (result.result) {
       lines.push(`upgraded: ${result.result.upgraded}  skipped: ${result.result.skipped}  errors: ${result.result.errors.length}`)
-      if (result.result.errors.length) lines.push(...result.result.errors.slice(0, 10).map((line) => `  ${line}`))
+      if (result.result.errors.length) lines.push(...result.result.errors.slice(0, 10).map((line: string) => `  ${line}`))
     } else {
       lines.push('All memories are already in the new format. No upgrade needed.')
     }
@@ -688,7 +690,7 @@ async function runSubcommand(tokens, { service, agentId, getMessages }) {
       if (result.sample) lines.push(`first row: [${result.sample.id}] ${result.sample.text}`)
     } else {
       lines.push(`imported: ${result.imported}  skipped: ${result.skipped}  failed: ${result.failed}  scope-less: ${result.scopeless}`)
-      if (result.failures?.length) lines.push(...result.failures.slice(0, 10).map((line) => `  ${line}`))
+      if (result.failures?.length) lines.push(...result.failures.slice(0, 10).map((line: string) => `  ${line}`))
     }
     return lines.join('\n')
   }
@@ -762,14 +764,14 @@ async function runSubcommand(tokens, { service, agentId, getMessages }) {
       : flagValue(flags, 'scope')
         ? [flagValue(flags, 'scope')]
         : undefined
-    const result = await service.dream(scopes)
+    const result = await service.dream(scopes?.filter((s): s is string => typeof s === 'string'))
     if (result.status !== 'done') return `dreaming: ${result.status}${result.error ? ` (${result.error})` : ''}`
     const lines = [`dreaming sweep scopes: ${result.scopes.join(', ') || '(none)'}`]
     for (const phase of ['light', 'deep', 'rem']) {
       const p = result.phases[phase]
       lines.push(`${phase}: scanned=${p.scanned} changed=${p.changed}${p.created ? ` created=${p.created}` : ''}${p.archived ? ` archived=${p.archived}` : ''}${p.promoted ? ` promoted=${p.promoted}` : ''}`)
     }
-    if (result.errors?.length) lines.push(`errors: ${result.errors.length}`, ...result.errors.slice(0, 5).map((e) => `  ${e.scope}/${e.phase}: ${e.message}`))
+    if (result.errors?.length) lines.push(`errors: ${result.errors.length}`, ...result.errors.slice(0, 5).map((e: any) => `  ${e.scope}/${e.phase}: ${e.message}`))
     return lines.join('\n')
   }
 
@@ -780,7 +782,7 @@ async function runSubcommand(tokens, { service, agentId, getMessages }) {
  * Execute `/memory-pro <subcommand> ...`.
  * @returns {Promise<{kind:'success'|'error', text:string}>}
  */
-export async function runMemoryProCommand(rawInput, { service, agentId, log, getMessages } = {}) {
+export async function runMemoryProCommand(rawInput: unknown, { service, agentId, log, getMessages }: { service: MemoryService; agentId?: string; signal?: AbortSignal; log?: DshLogger; getMessages?: () => any[] }): Promise<{ kind: string; text: string }> {
   const tokens = tokenize(rawInput)
   try {
     const text = await runSubcommand(tokens, { service, agentId, getMessages })

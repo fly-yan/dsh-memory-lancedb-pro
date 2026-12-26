@@ -4,9 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { resolveSettings } from '../lib/config.js'
-import { MemoryService } from '../lib/service.js'
-import { buildTools } from '../lib/tools.js'
+import { resolveSettings } from '../dist/lib/config.js'
+import { MemoryService } from '../dist/lib/service.js'
+import { buildTools } from '../dist/lib/tools.js'
 import { parseSmartMetadata } from '../vendor/upstream/smart-metadata.js'
 
 const silentLog = { info() {}, warn() {}, debug() {} }

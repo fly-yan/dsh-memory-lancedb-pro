@@ -11,10 +11,10 @@ import {
   getEmbeddingPreset,
   isKnownEmbeddingProvider,
   listEmbeddingPresets,
-} from '../lib/embedding-presets.js'
-import { resolveSettings } from '../lib/config.js'
-import { validateConfigPatch } from '../lib/settings-bridge.js'
-import { MemoryService } from '../lib/service.js'
+} from '../dist/lib/embedding-presets.js'
+import { resolveSettings } from '../dist/lib/config.js'
+import { validateConfigPatch } from '../dist/lib/settings-bridge.js'
+import { MemoryService } from '../dist/lib/service.js'
 
 const silentLog = { info() {}, warn() {}, debug() {} }
 

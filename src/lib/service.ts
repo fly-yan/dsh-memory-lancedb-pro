@@ -1,3 +1,5 @@
+import type { DshContext, DshLogger } from '../types/dsh-host.js'
+import type { ResolvedSettings } from './config.js'
 /**
  * MemoryService — the DSH-side wiring around upstream memory-lancedb-pro core.
  *
@@ -13,36 +15,35 @@
  */
 
 import path from 'node:path'
-import { mkdirSync } from 'node:fs'
 import { mkdir, appendFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 
-import { MemoryStore } from '../vendor/upstream/store.js'
-import { createEmbedder, getEffectiveVectorDimensions } from '../vendor/upstream/embedder.js'
-import { createRetriever, normalizeRetrievalConfig } from '../vendor/upstream/retriever.js'
-import { SmartExtractor } from '../vendor/upstream/smart-extractor.js'
-import { createLlmClient } from '../vendor/upstream/llm-client.js'
-import { createDecayEngine, DEFAULT_DECAY_CONFIG } from '../vendor/upstream/decay-engine.js'
-import { createTierManager, DEFAULT_TIER_CONFIG } from '../vendor/upstream/tier-manager.js'
-import { createDreamingEngine } from '../vendor/upstream/dreaming-engine.js'
-import { NoisePrototypeBank } from '../vendor/upstream/noise-prototypes.js'
-import { ManualEchoLedger } from '../vendor/upstream/manual-echo-guard.js'
+import { MemoryStore } from '../../vendor/upstream/store.js'
+import { createEmbedder, getEffectiveVectorDimensions } from '../../vendor/upstream/embedder.js'
+import { createRetriever, normalizeRetrievalConfig } from '../../vendor/upstream/retriever.js'
+import { SmartExtractor } from '../../vendor/upstream/smart-extractor.js'
+import { createLlmClient } from '../../vendor/upstream/llm-client.js'
+import { createDecayEngine, DEFAULT_DECAY_CONFIG } from '../../vendor/upstream/decay-engine.js'
+import { createTierManager, DEFAULT_TIER_CONFIG } from '../../vendor/upstream/tier-manager.js'
+import { createDreamingEngine } from '../../vendor/upstream/dreaming-engine.js'
+import { NoisePrototypeBank } from '../../vendor/upstream/noise-prototypes.js'
+import { ManualEchoLedger } from '../../vendor/upstream/manual-echo-guard.js'
 import {
   normalizeAdmissionControlConfig,
   createAdmissionController,
   resolveRejectedAuditFilePath,
-} from '../vendor/upstream/admission-control.js'
+} from '../../vendor/upstream/admission-control.js'
 import {
   createExtractionRateLimiter,
   resolveExtractionPolicy,
-} from '../vendor/upstream/smart-extractor.js'
-import { filterUserMdExclusiveRecallResults } from '../vendor/upstream/workspace-boundary.js'
-import { resolveToolMemoryCategory } from '../vendor/upstream/memory-categories.js'
+} from '../../vendor/upstream/smart-extractor.js'
+import { filterUserMdExclusiveRecallResults } from '../../vendor/upstream/workspace-boundary.js'
+import { resolveToolMemoryCategory } from '../../vendor/upstream/memory-categories.js'
 import {
   parseSmartMetadata,
   stringifySmartMetadata,
   toLifecycleMemory,
-} from '../vendor/upstream/smart-metadata.js'
+} from '../../vendor/upstream/smart-metadata.js'
 
 import { clampImportance01, clampLimit, expandEnvVars, resolveDbPath } from './config.js'
 import { createLocalHashEmbedder } from './embed-local.js'
@@ -54,22 +55,23 @@ import { reflectConversation } from './reflection.js'
 import { applyEmbeddingPreset } from './embedding-presets.js'
 
 const DEFAULT_LOCAL_DIMENSIONS = 512
+const MAX_CAPTURED_KEYS_PER_AGENT = 500
 const require = createRequire(import.meta.url)
-const PLUGIN_VERSION = require('../package.json').version
+const PLUGIN_VERSION = require('../../package.json').version
 
-function round(value, digits = 4) {
+function round(value: unknown, digits = 4): number {
   const number = Number(value)
   if (!Number.isFinite(number)) return 0
   const factor = 10 ** digits
   return Math.round(number * factor) / factor
 }
 
-function errorMessage(error) {
+function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
 /** Resolve a DSH credential reference, then fall back to process.env. */
-export async function resolveCredential(ctx, name) {
+export async function resolveCredential(ctx: DshContext | undefined, name: unknown): Promise<string> {
   const reference = String(name ?? '').trim()
   if (!reference) return ''
   let credentials
@@ -81,7 +83,8 @@ export async function resolveCredential(ctx, name) {
   if (credentials && typeof credentials.resolve === 'function') {
     try {
       const resolved = await credentials.resolve(reference)
-      if (resolved && typeof resolved.value === 'string' && resolved.value !== '') return resolved.value
+      if (typeof resolved === 'string' && resolved !== '') return resolved
+      if (resolved && typeof resolved === 'object' && typeof resolved.value === 'string' && resolved.value !== '') return resolved.value
     } catch {
       /* fall back to process.env */
     }
@@ -91,10 +94,58 @@ export async function resolveCredential(ctx, name) {
 }
 
 export class MemoryService {
-  /**
-   * @param {{ ctx: any, settings: any, log: any, llmClientFactory?: Function }} deps
-   */
-  constructor({ ctx, settings, log, llmClientFactory }) {
+  ctx: DshContext | undefined
+  settings: ResolvedSettings
+  log: DshLogger
+  private _llmClientFactory?: (deps: any) => any
+
+  store: any
+  embedder: any
+  retriever: any
+  smartExtractor: any
+  decayEngine: any
+  tierManager: any
+  llmClient: any
+  noiseBank: any
+  _noiseBankReady: Promise<void> | null
+  manualEchoLedger: ManualEchoLedger
+  admissionController: any
+  admissionAuditConfig: any
+  extractionRateLimiter: any
+  _admissionAuditWrite: ((entry: any) => Promise<void>) | null
+  admissionAuditFilePath: string | null
+  private _llmResolvedKey: string
+  corpus: CorpusService | null
+  dreaming: any
+  dreamingLastResult: any
+  _summarySeen: Set<string>
+
+  dbPath: string
+  vectorDim: number
+  embeddingKind: string
+  embeddingModel: string
+  embeddingProvider: string
+  retrievalConfig: any
+  lastRecallDiagnostics: Record<string, any> | null
+  commandRegistered: boolean
+
+  _initPromise: Promise<this> | null
+  pendingTurns: Map<string, Array<{ role: 'user' | 'assistant'; text: string; messageId?: string }>>
+  capturedKeys: Map<string, Set<string>>
+  extracting: Set<string>
+  closed: boolean
+
+  constructor({
+    ctx,
+    settings,
+    log,
+    llmClientFactory,
+  }: {
+    ctx?: DshContext
+    settings: ResolvedSettings
+    log: DshLogger
+    llmClientFactory?: (deps: any) => any
+  }) {
     this.ctx = ctx
     this.settings = settings
     this.log = log
@@ -115,6 +166,8 @@ export class MemoryService {
     this.admissionAuditConfig = null
     this.extractionRateLimiter = null
     this._admissionAuditWrite = null
+    this.admissionAuditFilePath = null
+    this._llmResolvedKey = ''
     // P3 advanced memory forms
     this.corpus = null
     this.dreaming = null
@@ -144,7 +197,7 @@ export class MemoryService {
 
   init() {
     if (!this._initPromise) {
-      this._initPromise = this._initialize().catch((error) => {
+      this._initPromise = this._initialize().catch((error: unknown) => {
         this._initPromise = null
         throw error
       })
@@ -179,7 +232,7 @@ export class MemoryService {
     const useLocal = forceLocal || autoWithoutKey
     if (useLocal && forceLocal === false && presetNeedsKey) {
       this.log.warn?.(
-        `[memory-lancedb-pro] embedding provider "${preset.id}" selected but no API key was resolved (apiKeyEnv=${emb.apiKeyEnv || '(none)'}); falling back to the local lexical hash embedder. Set the credential or embedding.mode: "openai-compatible".`,
+        `[memory-lancedb-pro] embedding provider "${preset!.id}" selected but no API key was resolved (apiKeyEnv=${emb.apiKeyEnv || '(none)'}); falling back to the local lexical hash embedder. Set the credential or embedding.mode: "openai-compatible".`,
       )
     }
 
@@ -232,7 +285,7 @@ export class MemoryService {
 
     this.dbPath = resolveDbPath(settings.dbPath)
     try {
-      mkdirSync(this.dbPath, { recursive: true })
+      await mkdir(this.dbPath, { recursive: true })
     } catch {
       /* MemoryStore reports actionable storage path errors on first use. */
     }
@@ -241,8 +294,8 @@ export class MemoryService {
       dbPath: this.dbPath,
       vectorDim: this.vectorDim,
       disableNativeCosine: settings.retrieval?.disableNativeCosine === true,
-      onStoragePathWarning: (message) => this.log.warn?.(message),
-      onLockWarning: (message) => this.log.warn?.(message),
+      onStoragePathWarning: (message: string) => this.log.warn?.(message),
+      onLockWarning: (message: string) => this.log.warn?.(message),
     })
 
     const retrievalInput = { ...settings.retrieval }
@@ -301,8 +354,8 @@ export class MemoryService {
             // prototype phrases. With the local hash embedder only near-exact
             // surface overlap matches (documented limitation); with a real
             // embedding provider the semantic prototype check is effective.
-            this.noiseBank = new NoisePrototypeBank((message) => this.log.debug?.(message))
-            this._noiseBankReady = this.noiseBank.init(this.embedder).catch((error) => {
+            this.noiseBank = new NoisePrototypeBank((...args: unknown[]) => this.log.debug?.(...args))
+            this._noiseBankReady = this.noiseBank.init(this.embedder).catch((error: unknown) => {
               this.log.debug?.(`[memory-lancedb-pro] noise prototype bank init failed: ${errorMessage(error)}`)
             })
           }
@@ -321,7 +374,7 @@ export class MemoryService {
               this.store,
               llm,
               admissionConfig,
-              (message) => this.log.debug?.(message),
+              (...args: unknown[]) => this.log.debug?.(...args),
             )
             this._admissionAuditWrite = this._buildAdmissionAuditWriter(admissionConfig)
           }
@@ -348,8 +401,8 @@ export class MemoryService {
                   ...(this._admissionAuditWrite ? { onAdmissionRejected: this._admissionAuditWrite } : {}),
                 }
               : {}),
-            log: (message) => this.log.info?.(`[memory-lancedb-pro] ${message}`),
-            debugLog: (message) => this.log.debug?.(message),
+            log: (message: string) => this.log.info?.(`[memory-lancedb-pro] ${message}`),
+            debugLog: (...args: unknown[]) => this.log.debug?.(...args),
           })
           }
         }
@@ -399,7 +452,7 @@ export class MemoryService {
    * <dbPath>/../admission-audit/rejections.jsonl. Disabled unless
    * persistRejectedAudits is true.
    */
-  _buildAdmissionAuditWriter(admissionConfig) {
+  _buildAdmissionAuditWriter(admissionConfig: any) {
     if (admissionConfig.persistRejectedAudits !== true) return null
     let filePath
     try {
@@ -408,7 +461,7 @@ export class MemoryService {
       return null
     }
     this.admissionAuditFilePath = filePath
-    return async (entry) => {
+    return async (entry: any) => {
       try {
         await mkdir(path.dirname(filePath), { recursive: true })
         await appendFile(filePath, `${JSON.stringify(entry)}\n`, 'utf8')
@@ -427,16 +480,16 @@ export class MemoryService {
         model: cfg.model || 'gpt-4o-mini',
         baseURL: cfg.baseURL || undefined,
         timeoutMs: cfg.timeoutMs,
-        log: (message) => this.log.debug?.(message),
-        warnLog: (message) => this.log.warn?.(message),
+        log: (...args: unknown[]) => this.log.debug?.(...args),
+        warnLog: (message: string) => this.log.warn?.(message),
         thinkLevel: cfg.reasoningEffort || undefined,
       })
     }
-    return new DshLlmClient({ ctx: this.ctx, config: cfg, log: (message) => this.log.debug?.(message) })
+    return new DshLlmClient({ ctx: this.ctx, config: cfg, log: (...args: unknown[]) => this.log.debug?.(...args) })
   }
 
   /** Default scope for an agent, optionally overridden by an explicit scope. */
-  resolveScope(explicitScope, agentId) {
+  resolveScope(explicitScope?: string, agentId?: string): string {
     const defaultScope =
       this.settings.scopeMode === 'agent' && agentId ? `agent:${agentId}` : this.settings.scope
     const value = typeof explicitScope === 'string' ? explicitScope.trim() : ''
@@ -446,8 +499,8 @@ export class MemoryService {
     throw new Error(`scope "${value}" is not allowed; allowed scopes: ${[...new Set(allowed)].join(', ')}`)
   }
 
-  _entryToItem(entry, score) {
-    let meta = {}
+  _entryToItem(entry: any, score?: number): Record<string, any> {
+    let meta: Record<string, any> = {}
     try {
       meta = parseSmartMetadata(entry.metadata, entry) || {}
     } catch {
@@ -455,7 +508,7 @@ export class MemoryService {
     }
     const abstract =
       typeof meta.l0_abstract === 'string' && meta.l0_abstract.trim() !== '' ? meta.l0_abstract.trim() : entry.text
-    const item = {
+    const item: Record<string, any> = {
       id: entry.id,
       text: abstract,
       content: entry.text,
@@ -478,11 +531,11 @@ export class MemoryService {
     return item
   }
 
-  _toItem(result) {
+  _toItem(result: any): Record<string, any> {
     const entry = result.entry || result
     const item = this._entryToItem(entry, result.score ?? 0)
     if (result.sources && typeof result.sources === 'object') {
-      const sources = {}
+      const sources: Record<string, any> = {}
       for (const key of ['vector', 'bm25', 'fused', 'reranked']) {
         if (result.sources[key] && typeof result.sources[key].score === 'number') {
           sources[key] = round(result.sources[key].score, 4)
@@ -499,8 +552,8 @@ export class MemoryService {
    * background patch racing a tool-driven update/delete can sit on the store
    * file lock for minutes.
    */
-  async _touchAccess(items, scope) {
-    const updated = []
+  async _touchAccess(items: any[], scope: string): Promise<any[]> {
+    const updated: any[] = []
     for (const item of items) {
       try {
         const entry = await this.store.getById(item.id, [scope])
@@ -515,7 +568,7 @@ export class MemoryService {
         if (patched) updated.push(patched)
       } catch (error) {
         this.log.debug?.(`[memory-lancedb-pro] access metadata update skipped: ${errorMessage(error)}`)
-        break
+        continue
       }
     }
     return updated
@@ -527,11 +580,11 @@ export class MemoryService {
    * tier / tier_updated_at back only for actual transitions.
    * @returns {Promise<Map<string, string>>} memoryId -> new tier
    */
-  async _maintainTiers(scope, touchedEntries = []) {
-    const overrides = new Map()
+  async _maintainTiers(scope: string, touchedEntries: any[] = []): Promise<Map<string, string>> {
+    const overrides = new Map<string, string>()
     if (!this.settings.tierMaintenance || !this.tierManager || !this.decayEngine) return overrides
     const now = Date.now()
-    const entries = new Map()
+    const entries = new Map<string, any>()
     for (const entry of touchedEntries) entries.set(entry.id, entry)
     try {
       const recent = await this.store.list([scope], undefined, 100, 0)
@@ -548,7 +601,7 @@ export class MemoryService {
     })
     if (candidates.length === 0) return overrides
     try {
-      const memories = candidates.map((entry) => toLifecycleMemory(entry.id, entry))
+      const memories = candidates.map((entry: any) => toLifecycleMemory(entry.id, entry))
       const scores = this.decayEngine.scoreAll(memories, now)
       const transitions = this.tierManager.evaluateAll(memories, scores, now)
       for (const transition of transitions) {
@@ -573,14 +626,14 @@ export class MemoryService {
   }
 
   /** P0-3: compact, bounded view of the retriever diagnostics for the last recall. */
-  _diagnosticsSummary(source, limit, elapsedMs, error) {
+  _diagnosticsSummary(source: string, limit: number, elapsedMs: number, error?: unknown): Record<string, any> {
     let diag = null
     try {
       diag = typeof this.retriever?.getLastDiagnostics === 'function' ? this.retriever.getLastDiagnostics() : null
     } catch {
       diag = null
     }
-    const summary = {
+    const summary: Record<string, any> = {
       at: Date.now(),
       source: source || 'manual',
       elapsedMs,
@@ -608,7 +661,7 @@ export class MemoryService {
    * Retrieve memories. Options: limit, scope, agentId, source, signal,
    * timeoutMs, touch (default true -> update access metadata).
    */
-  async recall(query, options = {}) {
+  async recall(query: unknown, options: Record<string, any> = {}): Promise<any[]> {
     await this.init()
     const text = String(query ?? '').trim()
     if (text === '') return []
@@ -618,7 +671,7 @@ export class MemoryService {
     const source = options.source || 'manual'
 
     let signal = options.signal
-    let timer = null
+    let timer: ReturnType<typeof setTimeout> | null = null
     if (Number.isFinite(options.timeoutMs) && options.timeoutMs > 0) {
       const controller = new AbortController()
       timer = setTimeout(() => controller.abort(), options.timeoutMs)
@@ -629,7 +682,7 @@ export class MemoryService {
       // upstream indexer throttles by syncIntervalMs, so this is a no-op most turns.
       if (this.corpus?.enabled && this.settings.canonicalCorpus.syncOnSearch !== false) {
         try {
-          await this.corpus.sync({ reason: source === 'auto-recall' ? 'auto-recall' : 'search' })
+          await this.corpus.sync({ reason: source === 'auto-recall' ? 'auto-recall' : 'search', signal })
         } catch (error) {
           this.log.debug?.(`[memory-lancedb-pro] corpus sync before recall failed: ${errorMessage(error)}`)
         }
@@ -681,7 +734,7 @@ export class MemoryService {
    * tiers asynchronously when tierMaintenanceOnAutoRecall is enabled. Never
    * called on the hint-injection critical path otherwise.
    */
-  async recordAutoRecall(items, { scope, agentId } = {}) {
+  async recordAutoRecall(items: any[], { scope, agentId }: { scope?: string; agentId?: string } = {}): Promise<Map<string, string>> {
     if (!Array.isArray(items) || items.length === 0) return new Map()
     await this.init()
     const targetScope = this.resolveScope(scope, agentId)
@@ -689,7 +742,7 @@ export class MemoryService {
     return this._maintainTiers(targetScope, updated)
   }
 
-  _resolveEntry(id, scope) {
+  _resolveEntry(id: unknown, scope: string): Promise<any> {
     const value = String(id ?? '').trim()
     if (value === '') throw new Error('memory id must not be empty')
     return (async () => {
@@ -704,7 +757,7 @@ export class MemoryService {
     })()
   }
 
-  async storeMemory({ text, category, importance, scope, agentId, source = 'manual' } = {}) {
+  async storeMemory({ text, category, importance, scope, agentId, source = 'manual' }: Record<string, any> = {}): Promise<any> {
     await this.init()
     const value = String(text ?? '').trim()
     if (value === '') throw new Error('text must not be empty')
@@ -734,12 +787,12 @@ export class MemoryService {
     return this._entryToItem(entry, 1)
   }
 
-  async updateMemory({ id, text, importance, category, scope, agentId } = {}) {
+  async updateMemory({ id, text, importance, category, scope, agentId }: Record<string, any> = {}): Promise<any> {
     await this.init()
     const targetScope = this.resolveScope(scope, agentId)
     const entry = await this._resolveEntry(id, targetScope)
     const meta = parseSmartMetadata(entry.metadata, entry)
-    const updates = {}
+    const updates: Record<string, any> = {}
     const nextText = typeof text === 'string' ? text.trim() : ''
 
     if (nextText !== '') {
@@ -769,7 +822,7 @@ export class MemoryService {
     return this._entryToItem(updated, 1)
   }
 
-  async forgetMemory({ id, scope, agentId } = {}) {
+  async forgetMemory({ id, scope, agentId }: Record<string, any> = {}): Promise<any> {
     await this.init()
     const targetScope = this.resolveScope(scope, agentId)
     const entry = await this._resolveEntry(id, targetScope)
@@ -778,7 +831,7 @@ export class MemoryService {
     return { id: entry.id, deleted }
   }
 
-  async listMemories({ scope, agentId, category, limit } = {}) {
+  async listMemories({ scope, agentId, category, limit }: Record<string, any> = {}): Promise<any[]> {
     await this.init()
     const targetScope = this.resolveScope(scope, agentId)
     const entries = await this.store.list(
@@ -786,10 +839,10 @@ export class MemoryService {
       typeof category === 'string' && category.trim() !== '' ? category.trim() : undefined,
       clampLimit(limit ?? 20, 20),
     )
-    return entries.map((entry) => this._entryToItem(entry, 0))
+    return entries.map((entry: any) => this._entryToItem(entry, 0))
   }
 
-  async stats({ scope, agentId } = {}) {
+  async stats({ scope, agentId }: { scope?: string; agentId?: string } = {}): Promise<Record<string, any>> {
     await this.init()
     const targetScope = this.resolveScope(scope, agentId)
     const stats = await this.store.stats([targetScope])
@@ -849,7 +902,7 @@ export class MemoryService {
    * P3-2 Session memory: persist one compaction summary as a session-summary
    * memory. Mirrors upstream's metadata shape (type, tier peripheral, etc.).
    */
-  async captureSessionSummary({ sessionId, agentId, summary, compactionId, scope, now = Date.now() } = {}) {
+  async captureSessionSummary({ sessionId, agentId, summary, compactionId, scope, now = Date.now() }: Record<string, any> = {}): Promise<Record<string, any>> {
     await this.init()
     if (this.settings.sessionMemory?.enabled !== true) return { status: 'disabled' }
     const text = typeof summary === 'string' ? summary.trim() : ''
@@ -891,14 +944,14 @@ export class MemoryService {
   }
 
   /** P3-3 Reflection: distill a finished session into reflection memories. */
-  async reflect({ agentId, sessionId, messages, scope } = {}) {
+  async reflect({ agentId, sessionId, messages, scope }: Record<string, any> = {}): Promise<Record<string, any>> {
     await this.init()
     if (this.settings.memoryReflection?.enabled !== true) return { status: 'disabled' }
     return reflectConversation(this, { agentId, sessionId, messages, scope })
   }
 
   /** P3-4 Dreaming: run one consolidation sweep (light dedupe, deep promote, REM patterns). */
-  async dream(scopes) {
+  async dream(scopes?: string[]): Promise<Record<string, any>> {
     await this.init()
     if (!this.dreaming) return { status: 'disabled' }
     try {
@@ -921,7 +974,7 @@ export class MemoryService {
    * Buffers turns until extractMinMessages, runs LLM smart extraction, and
    * falls back to explicit remember/preference/decision statements.
    */
-  async captureTurn(agentId, messages) {
+  async captureTurn(agentId: unknown, messages: unknown): Promise<Record<string, any>> {
     try {
       await this.init()
     } catch (error) {
@@ -939,6 +992,10 @@ export class MemoryService {
     }
     if (seen.has(pair.key)) return { status: 'duplicate' }
     seen.add(pair.key)
+    if (seen.size > MAX_CAPTURED_KEYS_PER_AGENT) {
+      const oldest = seen.values().next().value
+      if (oldest !== undefined) seen.delete(oldest)
+    }
 
     const targetScope = this.resolveScope(undefined, id)
     const settings = this.settings
@@ -1000,7 +1057,7 @@ export class MemoryService {
               turns.map((turn) => turn.text),
             )
             if (Array.isArray(filtered?.keptIndices) && filtered.texts.length !== turns.length) {
-              turns = filtered.keptIndices.map((index) => turns[index]).filter(Boolean)
+              turns = filtered.keptIndices.map((index: number) => turns[index]).filter(Boolean)
               if (turns.length === 0) {
                 this.pendingTurns.set(id, [])
                 this.log.debug?.('[memory-lancedb-pro] all buffered turns filtered as embedding noise')
@@ -1056,7 +1113,7 @@ export class MemoryService {
     }
   }
 
-  async _storeFallback(agentId, userText, targetScope, extra = {}) {
+  async _storeFallback(agentId: string, userText: string, targetScope: string, extra: Record<string, any> = {}): Promise<Record<string, any>> {
     const candidates = fallbackMemoriesFromUserText(userText).slice(0, 3)
     let stored = 0
     for (const candidate of candidates) {
@@ -1087,7 +1144,7 @@ export class MemoryService {
     return { status: stored > 0 ? 'stored-fallback' : 'nothing', stored, ...extra }
   }
 
-  releaseAgent(agentId) {
+  releaseAgent(agentId: unknown): void {
     const id = String(agentId ?? '')
     this.pendingTurns.delete(id)
     this.capturedKeys.delete(id)

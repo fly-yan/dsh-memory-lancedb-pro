@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { AutoRecallPolicy, normalizeQueryKey } from '../lib/recall-policy.js'
+import { AutoRecallPolicy, normalizeQueryKey } from '../dist/lib/recall-policy.js'
 
 const items = (...ids) => ids.map((id) => ({ id, text: `memory ${id}` }))
 

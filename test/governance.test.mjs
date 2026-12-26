@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { resolveSettings } from '../lib/config.js'
-import { MemoryService } from '../lib/service.js'
+import { resolveSettings } from '../dist/lib/config.js'
+import { MemoryService } from '../dist/lib/service.js'
 
 const silentLog = { info() {}, warn() {}, debug() {} }
 

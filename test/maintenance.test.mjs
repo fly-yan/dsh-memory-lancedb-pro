@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'no
 import os from 'node:os'
 import path from 'node:path'
 
-import { resolveSettings } from '../lib/config.js'
-import { MemoryService } from '../lib/service.js'
+import { resolveSettings } from '../dist/lib/config.js'
+import { MemoryService } from '../dist/lib/service.js'
 import {
   deleteBulk,
   exportMemories,
@@ -13,7 +13,7 @@ import {
   reembedMemories,
   runMemoryProCommand,
   upgradeMemories,
-} from '../lib/maintenance.js'
+} from '../dist/lib/maintenance.js'
 import { parseSmartMetadata } from '../vendor/upstream/smart-metadata.js'
 
 const silentLog = { info() {}, warn() {}, debug() {} }

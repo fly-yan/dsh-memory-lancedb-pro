@@ -1,24 +1,37 @@
 /**
  * P5: Embedding provider presets, 国产优先.
- *
- * Each preset fills baseURL / model / dimensions / apiKeyEnv so a user can get
- * semantic recall with one line of config:
- *
- *   embedding:
- *     provider: 'dashscope'      # + DASHSCOPE_API_KEY available to DSH
- *
- * Explicit user fields (baseURL/model/dimensions/apiKeyEnv/apiKey) always win
- * over the preset. The provider values are OpenAI-compatible endpoints; all
- * presets go through upstream's openai-compatible Embedder.
- *
- * `dimensionsParam: true` means the provider accepts an OpenAI-style
- * `dimensions` request field; for those, the service sends
- * requestDimensions = dimensions when the user did not set requestDimensions.
  */
+
+export interface EmbeddingPreset {
+  id: string
+  label: string
+  labelEn: string
+  baseURL: string
+  model: string
+  dimensions: number
+  dimensionsParam: boolean
+  apiKeyEnv: string
+  needsKey: boolean
+  local?: boolean
+  note: string
+}
+
+export interface EmbeddingPresetSummary {
+  id: string
+  label: string
+  labelEn: string
+  baseURL: string
+  model: string
+  dimensions: number
+  apiKeyEnv: string
+  needsKey: boolean
+  local: boolean
+  note: string
+}
 
 export const DEFAULT_GENERIC_EMBEDDING_MODEL = 'text-embedding-3-small'
 
-export const EMBEDDING_PRESETS = [
+export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   {
     id: 'dashscope',
     label: '阿里云百炼 DashScope',
@@ -119,20 +132,20 @@ export const EMBEDDING_PRESETS = [
   },
 ]
 
-const BY_ID = new Map(EMBEDDING_PRESETS.map((preset) => [preset.id, preset]))
+const BY_ID = new Map<string, EmbeddingPreset>(EMBEDDING_PRESETS.map((preset) => [preset.id, preset]))
 
-export function getEmbeddingPreset(provider) {
+export function getEmbeddingPreset(provider: unknown): EmbeddingPreset | null {
   const id = typeof provider === 'string' ? provider.trim().toLowerCase() : ''
   if (id === '' || id === 'auto' || id === 'openai-compatible') return null
   return BY_ID.get(id) || null
 }
 
-export function isKnownEmbeddingProvider(provider) {
+export function isKnownEmbeddingProvider(provider: unknown): boolean {
   const id = typeof provider === 'string' ? provider.trim().toLowerCase() : ''
   return id === '' || id === 'auto' || id === 'openai-compatible' || BY_ID.has(id)
 }
 
-export function listEmbeddingPresets() {
+export function listEmbeddingPresets(): EmbeddingPresetSummary[] {
   return EMBEDDING_PRESETS.map((preset) => ({
     id: preset.id,
     label: preset.label,
@@ -147,12 +160,10 @@ export function listEmbeddingPresets() {
   }))
 }
 
-/**
- * Fill an embedding config (normalized by normalizeEmbedding) with preset
- * defaults. User-provided non-empty fields always take precedence.
- */
-export function applyEmbeddingPreset(embedding) {
-  const source = embedding && typeof embedding === 'object' ? embedding : {}
+export function applyEmbeddingPreset<T extends Record<string, any>>(
+  embedding: T | null | undefined,
+): { embedding: T & { provider: string; baseURL: string; model: string; dimensions: number; requestDimensions: number; apiKeyEnv: string }; preset: EmbeddingPreset | null } {
+  const source = (embedding && typeof embedding === 'object' ? embedding : {}) as T
   const preset = getEmbeddingPreset(source.provider)
   const model = source.model || preset?.model || DEFAULT_GENERIC_EMBEDDING_MODEL
   const dimensions = Number(source.dimensions) > 0 ? Number(source.dimensions) : (preset?.dimensions || 0)
@@ -174,8 +185,7 @@ export function applyEmbeddingPreset(embedding) {
   }
 }
 
-/** Describe a preset for docs / UI tooltips. */
-export function presetSummaryLines() {
+export function presetSummaryLines(): string[] {
   return EMBEDDING_PRESETS.map(
     (preset) =>
       `${preset.id}: ${preset.label} — ${preset.baseURL} · ${preset.model} · ${preset.dimensions} dims · env ${preset.apiKeyEnv || '(none)'}`,

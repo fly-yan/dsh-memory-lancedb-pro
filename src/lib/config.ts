@@ -1,127 +1,106 @@
 /**
- * Plugin configuration for the DSH port of memory-lancedb-pro.
+ * Config normalization for dsh-memory-lancedb-pro.
  *
- * Upstream config (openclaw.plugin.json) is much broader than what the DSH
- * adapter implements. This module keeps the same field names for the parts
- * that are actually wired, validates every value, and documents the v0.1
- * subset in README.md.
+ * Defaults are derived from the single-source CONFIG_SCHEMA in
+ * src/config/schema.ts so config normalization, settings-bridge validation,
+ * and UI metadata never drift apart.
  */
 
 import os from 'node:os'
 import path from 'node:path'
 
-function isObject(value) {
+import { buildDefaultSettings } from '../config/schema.js'
+
+function isObject(value: unknown): value is Record<string, any> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function asString(value, fallback = '') {
+function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value.trim() : fallback
 }
 
-function asBool(value, fallback) {
+function asBool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
 }
 
-function asNumber(value, fallback) {
+function asNumber(value: unknown, fallback: number): number {
   const number = Number(value)
   return Number.isFinite(number) ? number : fallback
 }
 
-function asInt(value, fallback, min, max) {
+function asInt(value: unknown, fallback: number, min: number, max: number): number {
   const number = Number(value)
   if (!Number.isFinite(number)) return fallback
   return Math.min(max, Math.max(min, Math.trunc(number)))
 }
 
-function pickStringArray(value) {
+function pickStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return []
-  const out = []
+  const out: string[] = []
   for (const item of value) {
     if (typeof item === 'string' && item.trim() !== '' && !out.includes(item.trim())) out.push(item.trim())
   }
   return out
 }
 
+const SCHEMA_DEFAULTS = buildDefaultSettings()
+
 export const DEFAULT_EMBEDDING = {
-  mode: 'auto', // 'auto' | 'openai-compatible' | 'local'
-  // 'auto' / 'openai-compatible' = generic OpenAI-compatible endpoint, or a
-  // preset id from lib/embedding-presets.js ('dashscope', 'siliconflow',
-  // 'zhipu', 'ark', 'hunyuan', 'modelscope', 'ollama', 'xinference').
-  provider: 'auto',
-  apiKey: '',
-  apiKeyEnv: '',
-  baseURL: '',
-  // Empty means: use the preset's model, or text-embedding-3-small when no
-  // preset applies. Kept empty so a preset is not shadowed by the generic default.
-  model: '',
-  dimensions: 0,
-  requestDimensions: 0,
-  taskQuery: '',
-  taskPassage: '',
-  normalized: undefined,
-  maxInputChars: 0,
-  omitDimensions: false,
-  chunking: true,
-  clientTimeoutMs: 30000,
+  ...SCHEMA_DEFAULTS.embedding,
+  normalized: undefined as boolean | undefined,
 }
 
 export const DEFAULT_LLM = {
-  mode: 'dsh', // 'dsh' (ctx.llm.stream) | 'openai' (direct OpenAI-compatible)
-  provider: '',
-  model: '',
-  reasoningEffort: '',
-  temperature: 0.2,
-  maxOutputTokens: 2000,
-  timeoutMs: 60000,
-  apiKey: '',
-  apiKeyEnv: '',
-  baseURL: '',
+  ...SCHEMA_DEFAULTS.llm,
 }
 
 export const DEFAULT_SETTINGS = {
-  dbPath: '~/.dsh/memory-lancedb-pro',
-  scope: 'global',
-  scopeMode: 'global', // 'global' | 'agent'
-  allowedScopes: [],
-  autoCapture: true,
-  autoRecall: true,
-  smartExtraction: true,
-  extractMinMessages: 2,
-  extractMaxChars: 8000,
-  captureAssistant: false,
-  captureMaxChars: 4000,
-  autoRecallMaxItems: 3,
-  autoRecallMaxChars: 2000,
-  autoRecallPerItemMaxChars: 500,
-  autoRecallTimeoutMs: 5000,
-  autoRecallMinLength: 0,
-  enableManagementTools: true,
-  defaultImportance: 0.6,
-  tierMaintenance: true,
-  tierMaintenanceOnAutoRecall: false,
-  // P2 write governance
-  noisePrototypes: true,
-  manualEchoGuard: true,
-  admissionControl: {},
-  extractionPolicy: {},
-  extractionThrottle: { maxExtractionsPerHour: 30 },
-  workspaceBoundary: {},
-  // P3 advanced memory forms
-  canonicalCorpus: { enabled: false, workspaces: [], syncOnSearch: true, includeMemoryDir: true, includeSessionTranscripts: false, includeDreamingArtifacts: false },
-  sessionMemory: { enabled: false },
-  memoryReflection: { enabled: false, onSessionEnd: true, maxInputChars: 8000 },
-  dreaming: { enabled: false, autoIntervalMinutes: 0 },
-  selfImprovement: { enabled: true, maxEntries: 500 },
+  ...SCHEMA_DEFAULTS,
+  admissionControl: {} as Record<string, any>,
+  extractionPolicy: {} as Record<string, any>,
+  workspaceBoundary: {} as Record<string, any>,
   embedding: DEFAULT_EMBEDDING,
-  retrieval: {},
+  retrieval: {} as Record<string, any>,
   llm: DEFAULT_LLM,
-  decay: {},
-  tier: {},
+  decay: {} as Record<string, any>,
+  tier: {} as Record<string, number>,
 }
 
-export function normalizeEmbedding(raw) {
+export interface NormalizedEmbedding {
+  mode: 'auto' | 'openai-compatible' | 'local'
+  provider: string
+  apiKey: string
+  apiKeyEnv: string
+  baseURL: string
+  model: string
+  dimensions: number
+  requestDimensions: number
+  taskQuery: string
+  taskPassage: string
+  normalized: boolean | undefined
+  maxInputChars: number
+  omitDimensions: boolean
+  chunking: boolean
+  clientTimeoutMs: number
+}
+
+export interface NormalizedLlm {
+  mode: 'dsh' | 'openai'
+  provider: string
+  model: string
+  reasoningEffort: string
+  temperature: number
+  maxOutputTokens: number
+  timeoutMs: number
+  apiKey: string
+  apiKeyEnv: string
+  baseURL: string
+}
+
+export function normalizeEmbedding(raw: unknown): NormalizedEmbedding {
   const value = isObject(raw) ? raw : {}
-  const mode = ['auto', 'openai-compatible', 'local'].includes(value.mode) ? value.mode : 'auto'
+  const mode: NormalizedEmbedding['mode'] =
+    value.mode === 'openai-compatible' || value.mode === 'local' ? value.mode : 'auto'
   return {
     mode,
     provider: asString(value.provider, 'auto').toLowerCase(),
@@ -129,12 +108,14 @@ export function normalizeEmbedding(raw) {
     apiKeyEnv: asString(value.apiKeyEnv),
     baseURL: asString(value.baseURL),
     model: asString(value.model),
-    dimensions: value.dimensions === undefined || value.dimensions === null || value.dimensions === ''
-      ? 0
-      : asInt(value.dimensions, 0, 1, 65536),
-    requestDimensions: value.requestDimensions === undefined || value.requestDimensions === null || value.requestDimensions === ''
-      ? 0
-      : asInt(value.requestDimensions, 0, 1, 65536),
+    dimensions:
+      value.dimensions === undefined || value.dimensions === null || value.dimensions === ''
+        ? 0
+        : asInt(value.dimensions, 0, 1, 65536),
+    requestDimensions:
+      value.requestDimensions === undefined || value.requestDimensions === null || value.requestDimensions === ''
+        ? 0
+        : asInt(value.requestDimensions, 0, 1, 65536),
     taskQuery: asString(value.taskQuery),
     taskPassage: asString(value.taskPassage),
     normalized: typeof value.normalized === 'boolean' ? value.normalized : undefined,
@@ -145,9 +126,9 @@ export function normalizeEmbedding(raw) {
   }
 }
 
-export function normalizeLlm(raw) {
+export function normalizeLlm(raw: unknown): NormalizedLlm {
   const value = isObject(raw) ? raw : {}
-  const mode = value.mode === 'openai' ? 'openai' : 'dsh'
+  const mode: NormalizedLlm['mode'] = value.mode === 'openai' ? 'openai' : 'dsh'
   return {
     mode,
     provider: asString(value.provider),
@@ -188,7 +169,7 @@ export const RETRIEVAL_KEYS = [
   'tagPrefixes',
   'neighborEnrichment',
   'disableNativeCosine',
-]
+] as const
 
 /** Numeric overrides accepted by upstream createTierManager(). */
 export const TIER_KEYS = [
@@ -199,11 +180,11 @@ export const TIER_KEYS = [
   'peripheralAgeDays',
   'workingAccessThreshold',
   'workingCompositeThreshold',
-]
+] as const
 
-export function normalizeTier(raw) {
+export function normalizeTier(raw: unknown): Record<string, number> {
   const value = isObject(raw) ? raw : {}
-  const out = {}
+  const out: Record<string, number> = {}
   for (const key of TIER_KEYS) {
     if (value[key] === undefined) continue
     const number = Number(value[key])
@@ -212,9 +193,9 @@ export function normalizeTier(raw) {
   return out
 }
 
-export function normalizeRetrieval(raw) {
+export function normalizeRetrieval(raw: unknown): Record<string, any> {
   const value = isObject(raw) ? raw : {}
-  const out = {}
+  const out: Record<string, any> = {}
   for (const key of RETRIEVAL_KEYS) {
     if (value[key] !== undefined) out[key] = value[key]
   }
@@ -224,10 +205,9 @@ export function normalizeRetrieval(raw) {
 const ADMISSION_PRESETS = ['conservative', 'balanced', 'aggressive']
 const EXTRACTION_MODES = ['full', 'episodic-only', 'none']
 
-/** Keep only admissionControl keys that upstream understands; defaults apply there. */
-export function normalizeAdmissionControl(raw) {
+export function normalizeAdmissionControl(raw: unknown): Record<string, any> {
   const value = isObject(raw) ? raw : {}
-  const out = {}
+  const out: Record<string, any> = {}
   if (typeof value.enabled === 'boolean') out.enabled = value.enabled
   if (ADMISSION_PRESETS.includes(value.preset)) out.preset = value.preset
   if (['standalone', 'off', 'batch'].includes(value.utilityMode)) out.utilityMode = value.utilityMode
@@ -249,10 +229,9 @@ export function normalizeAdmissionControl(raw) {
   return out
 }
 
-/** scope/glob -> 'full' | 'episodic-only' | 'none' */
-export function normalizeExtractionPolicy(raw) {
+export function normalizeExtractionPolicy(raw: unknown): Record<string, string> {
   const value = isObject(raw) ? raw : {}
-  const out = {}
+  const out: Record<string, string> = {}
   for (const [glob, mode] of Object.entries(value)) {
     if (typeof glob === 'string' && glob.trim() !== '' && EXTRACTION_MODES.includes(mode)) {
       out[glob.trim()] = mode
@@ -261,45 +240,40 @@ export function normalizeExtractionPolicy(raw) {
   return out
 }
 
-export function normalizeExtractionThrottle(raw) {
+export function normalizeExtractionThrottle(raw: unknown): { maxExtractionsPerHour: number } {
   const value = isObject(raw) ? raw : {}
   return {
     maxExtractionsPerHour: asInt(value.maxExtractionsPerHour, 30, 1, 10000),
   }
 }
 
-/** Pass-through with a light shape check for workspaceBoundary.userMdExclusive. */
-export function normalizeWorkspaceBoundary(raw) {
+export function normalizeWorkspaceBoundary(raw: unknown): Record<string, any> {
   const value = isObject(raw) ? raw : {}
-  const out = {}
+  const out: Record<string, any> = {}
   if (isObject(value.userMdExclusive)) out.userMdExclusive = { ...value.userMdExclusive }
   return out
 }
 
-/** Canonical corpus: only .md under MEMORY.md and memory/ is indexed in DSH. */
-export function normalizeCanonicalCorpus(raw) {
+export function normalizeCanonicalCorpus(raw: unknown) {
   const value = isObject(raw) ? raw : {}
-  // parseCanonicalCorpusConfig (upstream) defaults enabled=true, so the port
-  // keeps its own explicit default: off unless the operator enables it.
   return {
     enabled: value.enabled === true,
     workspaces: pickStringArray(value.workspaces),
     syncOnSearch: asBool(value.syncOnSearch, true),
     syncIntervalMs: asInt(value.syncIntervalMs, 60000, 0, 86400000),
     includeMemoryDir: asBool(value.includeMemoryDir, true),
-    // DSH has no OpenClaw session JSONL layout; transcripts stay off.
     includeSessionTranscripts: false,
     includeDreamingArtifacts: asBool(value.includeDreamingArtifacts, false),
     maxFileBytes: asInt(value.maxFileBytes, 512 * 1024, 1024, 32 * 1024 * 1024),
   }
 }
 
-export function normalizeSessionMemory(raw) {
+export function normalizeSessionMemory(raw: unknown): { enabled: boolean } {
   const value = isObject(raw) ? raw : {}
   return { enabled: value.enabled === true }
 }
 
-export function normalizeMemoryReflection(raw) {
+export function normalizeMemoryReflection(raw: unknown) {
   const value = isObject(raw) ? raw : {}
   return {
     enabled: value.enabled === true,
@@ -308,9 +282,9 @@ export function normalizeMemoryReflection(raw) {
   }
 }
 
-export function normalizeDreaming(raw) {
+export function normalizeDreaming(raw: unknown): Record<string, any> & { enabled: boolean; autoIntervalMinutes: number } {
   const value = isObject(raw) ? raw : {}
-  const out = { ...value }
+  const out: Record<string, any> = { ...value }
   out.enabled = value.enabled === true
   out.autoIntervalMinutes = asInt(value.autoIntervalMinutes, 0, 0, 10080)
   if (isObject(value.phases)) {
@@ -319,10 +293,10 @@ export function normalizeDreaming(raw) {
       if (isObject(value.phases[phase])) out.phases[phase] = { ...value.phases[phase] }
     }
   }
-  return out
+  return out as Record<string, any> & { enabled: boolean; autoIntervalMinutes: number }
 }
 
-export function normalizeSelfImprovement(raw) {
+export function normalizeSelfImprovement(raw: unknown): { enabled: boolean; maxEntries: number } {
   const value = isObject(raw) ? raw : {}
   return {
     enabled: asBool(value.enabled, true),
@@ -330,7 +304,7 @@ export function normalizeSelfImprovement(raw) {
   }
 }
 
-export function resolveSettings(rawConfig) {
+export function resolveSettings(rawConfig?: unknown) {
   const raw = isObject(rawConfig) ? rawConfig : {}
   const embedding = normalizeEmbedding(raw.embedding)
   const llm = normalizeLlm(raw.llm)
@@ -339,7 +313,7 @@ export function resolveSettings(rawConfig) {
   return {
     dbPath: asString(raw.dbPath) || DEFAULT_SETTINGS.dbPath,
     scope: asString(raw.scope) || DEFAULT_SETTINGS.scope,
-    scopeMode: raw.scopeMode === 'agent' ? 'agent' : 'global',
+    scopeMode: (raw.scopeMode === 'agent' ? 'agent' : 'global') as 'global' | 'agent',
     allowedScopes: pickStringArray(raw.allowedScopes),
     autoCapture: asBool(raw.autoCapture, true),
     autoRecall: asBool(raw.autoRecall, true),
@@ -355,8 +329,6 @@ export function resolveSettings(rawConfig) {
     autoRecallMinLength: asInt(raw.autoRecallMinLength, 0, 0, 200),
     enableManagementTools: asBool(raw.enableManagementTools, true),
     defaultImportance: asNumber(raw.defaultImportance, 0.6),
-    // P0: tier promotion/demotion after manual recall, and whether the
-    // auto-recall path also records access + evaluates tiers (off by default).
     tierMaintenance: asBool(raw.tierMaintenance, true),
     tierMaintenanceOnAutoRecall: asBool(raw.tierMaintenanceOnAutoRecall, false),
     noisePrototypes: asBool(raw.noisePrototypes, true),
@@ -379,31 +351,28 @@ export function resolveSettings(rawConfig) {
   }
 }
 
-/**
- * Resolve a configured path: `~` expands to the user's home; relative paths
- * are resolved against the current working directory.
- */
-export function resolveDbPath(dbPath) {
+export type ResolvedSettings = ReturnType<typeof resolveSettings>
+
+export function resolveDbPath(dbPath?: string): string {
   let value = String(dbPath || DEFAULT_SETTINGS.dbPath).trim()
   if (value === '~') value = os.homedir()
   else if (value.startsWith('~/') || value.startsWith('~\\')) value = path.join(os.homedir(), value.slice(2))
   return path.resolve(value)
 }
 
-/** Expand ${ENV_VAR} placeholders inside a config string. */
-export function expandEnvVars(value, env = process.env) {
+export function expandEnvVars<T>(value: T, env: NodeJS.ProcessEnv = process.env): T {
   if (typeof value !== 'string') return value
   return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (match, name) => {
     const resolved = env[name]
     return typeof resolved === 'string' ? resolved : match
-  })
+  }) as unknown as T
 }
 
-export function clampLimit(value, fallback = 5) {
+export function clampLimit(value: unknown, fallback = 5): number {
   return asInt(value, fallback, 1, 20)
 }
 
-export function clampImportance01(value, fallback = 0.6) {
+export function clampImportance01(value: unknown, fallback = 0.6): number {
   const number = Number(value)
   if (!Number.isFinite(number)) return fallback
   return Math.min(1, Math.max(0, number))

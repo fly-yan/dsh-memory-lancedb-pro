@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — TypeScript 迁移
+
+- Host 适配层、工具与设置桥迁至 `src/index.ts`、`src/config/schema.ts` 与 `src/lib/*.ts`，客户端迁至 `src/client.tsx`；`tsc` 输出 Host 构建产物，`esbuild` 将客户端打包为 `dist/client.js`。
+- `package.json` 入口改为 `dist/index.js`：`main`、`exports.types`、`exports["."]` 与 `./client` 均指向构建产物。源码、测试与构建产物已分离，`dist/` 不纳入版本控制。
+- 测试改为从 `dist/` 导入构建产物，保持 86 条测试；`prepublishOnly` 与 GitHub Actions 发布工作流都会验证类型、构建和测试。开发时请依次运行 `npm run typecheck && npm run build && npm test`。
+- 设置页配置白名单与 defaults 集中到 `src/config/schema.ts`；运行时归一化仍在 `src/lib/config.ts`。
+- 更新 README、docs/DETAIL.md 与 ROADMAP.md 中的 TypeScript 源码路径和开发命令；`package.json` 的 `files` 增加 `CHANGELOG.md`，发布包将包含本文件。
+
 ## 0.6.0 — P5 国产 Embedding 预设（优先适配）
 
 - 新增 `lib/embedding-presets.js`：8 个 OpenAI 兼容的国产服务商预设，按国产优先排序：

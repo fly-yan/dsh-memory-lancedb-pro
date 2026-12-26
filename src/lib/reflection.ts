@@ -1,16 +1,15 @@
 /**
- * P3-3 Reflection: turn a finished session's conversation into the structured
- * Markdown that upstream `storeReflectionToLanceDB()` slices into invarint and
- * derived reflection memories.
+ * P3-3 Reflection: turn a finished session's conversation into structured
+ * Markdown that upstream `storeReflectionToLanceDB()` slices into invariant
+ * and derived reflection memories.
  */
 
-import { storeReflectionToLanceDB } from '../vendor/upstream/reflection-store.js'
+import { storeReflectionToLanceDB } from '../../vendor/upstream/reflection-store.js'
 import { textOfContent } from './conversation.js'
 
-/** Build role-tagged transcript text from DSH deriveMessages() output. */
-export function transcriptFromMessages(messages, maxChars = 8000) {
+export function transcriptFromMessages(messages: unknown, maxChars = 8000): string {
   if (!Array.isArray(messages)) return ''
-  const lines = []
+  const lines: string[] = []
   for (const message of messages) {
     if (!message || (message.role !== 'user' && message.role !== 'assistant')) continue
     if (message.role === 'user' && message.source?.kind === 'user') {
@@ -55,25 +54,24 @@ const REFLECTION_SYSTEM = [
   'Lessons & pitfalls = one single-line bullet per item: "- Symptom: ... Cause: ... Fix: ... Prevention: ...".',
 ].join('\n')
 
-export function buildReflectionPrompt(conversation) {
+export function buildReflectionPrompt(conversation: string): { system: string; user: string } {
   return {
     system: REFLECTION_SYSTEM,
     user: ['INPUT:', conversation].join('\n'),
   }
 }
 
-/**
- * Generate a reflection for a conversation and persist it through upstream
- * reflection slices. Returns a small status object; never throws outward.
- */
-export async function reflectConversation(service, { agentId, sessionId, messages, scope }) {
+export async function reflectConversation(
+  service: any,
+  { agentId, sessionId, messages, scope }: { agentId?: string; sessionId?: string; messages?: unknown; scope?: string },
+) {
   await service.init()
   if (!service.llmClient) return { status: 'no-llm' }
   const conversation = transcriptFromMessages(messages, service.settings.memoryReflection?.maxInputChars || 8000)
   if (conversation.trim() === '') return { status: 'empty' }
   const targetScope = service.resolveScope(scope, agentId)
   const prompt = buildReflectionPrompt(conversation)
-  let reflectionText = null
+  let reflectionText: string | null = null
   try {
     reflectionText = await service.llmClient.completeText(prompt.user, 'memory-reflection', prompt.system, 0.3)
   } catch (error) {
@@ -94,10 +92,10 @@ export async function reflectConversation(service, { agentId, sessionId, message
       toolErrorSignals: [],
       runAt: Date.now(),
       usedFallback: false,
-      embedPassage: (text) => service.embedder.embedPassage(text),
-      vectorSearch: (vector, limit, minScore, scopeFilter) =>
+      embedPassage: (text: string) => service.embedder.embedPassage(text),
+      vectorSearch: (vector: number[], limit?: number, minScore?: number, scopeFilter?: string[]) =>
         service.store.vectorSearch(vector, limit ?? 5, minScore ?? 0.1, scopeFilter),
-      store: (entry) => service.store.store(entry),
+      store: (entry: Record<string, unknown>) => service.store.store(entry),
     })
     return { status: result.stored ? 'stored' : 'deduped', eventId: result.eventId, slices: result.slices, storedKinds: result.storedKinds }
   } catch (error) {
@@ -106,6 +104,6 @@ export async function reflectConversation(service, { agentId, sessionId, message
   }
 }
 
-function errorMessage(error) {
+function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }

@@ -1,15 +1,9 @@
 /**
  * Zero-dependency lexical embedder used when no OpenAI-compatible embedding
  * provider is configured.
- *
- * It hashes word tokens and CJK character n-grams into a fixed-size signed
- * vector and L2-normalises it. Similarity reflects shared surface tokens, not
- * semantics: this keeps long-term memory usable without any API key, and the
- * retriever is configured to lean on BM25 in this mode. Configure a real
- * embedding provider for semantic hybrid recall.
  */
 
-function fnv1a(text, seed) {
+function fnv1a(text: string, seed: number): number {
   let hash = seed >>> 0
   for (let index = 0; index < text.length; index += 1) {
     hash ^= text.charCodeAt(index)
@@ -18,11 +12,11 @@ function fnv1a(text, seed) {
   return hash >>> 0
 }
 
-function tokenize(text) {
-  const tokens = []
+function tokenize(text: unknown): string[] {
+  const tokens: string[] = []
   const value = String(text ?? '').toLowerCase()
   const wordPattern = /[a-z0-9_]+/g
-  let match
+  let match: RegExpExecArray | null
   while ((match = wordPattern.exec(value)) !== null) {
     if (match[0].length >= 2) tokens.push(`w:${match[0]}`)
   }
@@ -38,13 +32,16 @@ function tokenize(text) {
 }
 
 export class LocalHashEmbedder {
+  readonly dimensions: number
+  readonly provider: string
+
   constructor(dimensions = 512) {
     this.dimensions = Number.isFinite(dimensions) && dimensions > 0 ? Math.trunc(dimensions) : 512
     this.provider = 'local-hash'
   }
 
-  _vector(text) {
-    const vector = new Array(this.dimensions).fill(0)
+  _vector(text: unknown): number[] {
+    const vector = new Array<number>(this.dimensions).fill(0)
     const tokens = tokenize(text)
     for (const token of tokens) {
       const hash = fnv1a(token, 0x811c9dc5)
@@ -63,35 +60,35 @@ export class LocalHashEmbedder {
     return vector
   }
 
-  async embed(text) {
+  async embed(text: string): Promise<number[]> {
     return this._vector(text)
   }
 
-  async embedBatch(texts) {
+  async embedBatch(texts: string[]): Promise<number[][]> {
     return (Array.isArray(texts) ? texts : []).map((text) => this._vector(text))
   }
 
-  async embedBatchPassage(texts) {
+  async embedBatchPassage(texts: string[]): Promise<number[][]> {
     return this.embedBatch(texts)
   }
 
-  async embedBatchQuery(texts) {
+  async embedBatchQuery(texts: string[]): Promise<number[][]> {
     return this.embedBatch(texts)
   }
 
-  async embedQuery(text) {
+  async embedQuery(text: string): Promise<number[]> {
     return this._vector(text)
   }
 
-  async embedPassage(text) {
+  async embedPassage(text: string): Promise<number[]> {
     return this._vector(text)
   }
 
-  async test() {
+  async test(): Promise<{ success: true; dimensions: number }> {
     return { success: true, dimensions: this.dimensions }
   }
 }
 
-export function createLocalHashEmbedder(dimensions = 512) {
+export function createLocalHashEmbedder(dimensions = 512): LocalHashEmbedder {
   return new LocalHashEmbedder(dimensions)
 }
